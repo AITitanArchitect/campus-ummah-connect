@@ -181,39 +181,134 @@ export type Database = {
           },
         ]
       }
+      post_comments: {
+        Row: {
+          author_id: string
+          content: string
+          created_at: string
+          id: string
+          post_id: string
+        }
+        Insert: {
+          author_id: string
+          content: string
+          created_at?: string
+          id?: string
+          post_id: string
+        }
+        Update: {
+          author_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          post_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_comments_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      posts: {
+        Row: {
+          author_id: string
+          body: string
+          category: Database["public"]["Enums"]["post_category"]
+          created_at: string
+          id: string
+          is_active: boolean
+          location: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          category?: Database["public"]["Enums"]["post_category"]
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          location?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          category?: Database["public"]["Enums"]["post_category"]
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          location?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
           bio: string | null
+          contact_visible: boolean
           created_at: string
+          current_location: string | null
           display_name: string
+          graduation_year: number | null
           id: string
+          organization: string | null
+          phone: string | null
+          position: string | null
+          profession: string | null
           role: Database["public"]["Enums"]["user_role"]
           university: string | null
           updated_at: string
           user_id: string
+          whatsapp: string | null
+          willing_to_help: boolean
         }
         Insert: {
           avatar_url?: string | null
           bio?: string | null
+          contact_visible?: boolean
           created_at?: string
+          current_location?: string | null
           display_name: string
+          graduation_year?: number | null
           id?: string
+          organization?: string | null
+          phone?: string | null
+          position?: string | null
+          profession?: string | null
           role?: Database["public"]["Enums"]["user_role"]
           university?: string | null
           updated_at?: string
           user_id: string
+          whatsapp?: string | null
+          willing_to_help?: boolean
         }
         Update: {
           avatar_url?: string | null
           bio?: string | null
+          contact_visible?: boolean
           created_at?: string
+          current_location?: string | null
           display_name?: string
+          graduation_year?: number | null
           id?: string
+          organization?: string | null
+          phone?: string | null
+          position?: string | null
+          profession?: string | null
           role?: Database["public"]["Enums"]["user_role"]
           university?: string | null
           updated_at?: string
           user_id?: string
+          whatsapp?: string | null
+          willing_to_help?: boolean
         }
         Relationships: []
       }
@@ -258,6 +353,14 @@ export type Database = {
     }
     Enums: {
       membership_status: "pending" | "approved"
+      post_category:
+        | "job_offer"
+        | "job_seek"
+        | "marriage_support"
+        | "masjid_contribution"
+        | "mentorship"
+        | "general_help"
+        | "announcement"
       user_role: "student" | "ostadh" | "alumni" | "leader"
     }
     CompositeTypes: {
@@ -387,6 +490,15 @@ export const Constants = {
   public: {
     Enums: {
       membership_status: ["pending", "approved"],
+      post_category: [
+        "job_offer",
+        "job_seek",
+        "marriage_support",
+        "masjid_contribution",
+        "mentorship",
+        "general_help",
+        "announcement",
+      ],
       user_role: ["student", "ostadh", "alumni", "leader"],
     },
   },
