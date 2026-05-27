@@ -258,7 +258,7 @@ export type Database = {
     }
     Enums: {
       membership_status: "pending" | "approved"
-      user_role: "student" | "ostadh"
+      user_role: "student" | "ostadh" | "alumni" | "leader"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -387,7 +387,7 @@ export const Constants = {
   public: {
     Enums: {
       membership_status: ["pending", "approved"],
-      user_role: ["student", "ostadh"],
+      user_role: ["student", "ostadh", "alumni", "leader"],
     },
   },
 } as const
