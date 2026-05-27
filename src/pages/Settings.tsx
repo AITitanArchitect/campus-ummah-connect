@@ -9,13 +9,22 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
-import { ArrowLeft, Save, Sparkles } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { z } from 'zod';
+import TopNav from '@/components/TopNav';
+import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const profileSchema = z.object({
   displayName: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
   university: z.string().trim().max(100).optional(),
   bio: z.string().trim().max(500).optional(),
+  current_location: z.string().trim().max(120).optional(),
+  organization: z.string().trim().max(120).optional(),
+  position: z.string().trim().max(120).optional(),
+  profession: z.string().trim().max(120).optional(),
+  phone: z.string().trim().max(40).optional(),
+  whatsapp: z.string().trim().max(40).optional(),
 });
 
 interface Profile {
@@ -23,7 +32,16 @@ interface Profile {
   display_name: string;
   university: string | null;
   bio: string | null;
-  role: 'student' | 'ostadh';
+  role: string;
+  current_location: string | null;
+  organization: string | null;
+  position: string | null;
+  profession: string | null;
+  graduation_year: number | null;
+  willing_to_help: boolean;
+  contact_visible: boolean;
+  phone: string | null;
+  whatsapp: string | null;
 }
 
 export default function Settings() {
@@ -37,7 +55,17 @@ export default function Settings() {
   const [displayName, setDisplayName] = useState('');
   const [university, setUniversity] = useState('');
   const [bio, setBio] = useState('');
-  const [errors, setErrors] = useState<{ displayName?: string; university?: string; bio?: string }>({});
+  const [role, setRole] = useState<string>('student');
+  const [currentLocation, setCurrentLocation] = useState('');
+  const [organization, setOrganization] = useState('');
+  const [position, setPosition] = useState('');
+  const [profession, setProfession] = useState('');
+  const [graduationYear, setGraduationYear] = useState<string>('');
+  const [willingToHelp, setWillingToHelp] = useState(false);
+  const [contactVisible, setContactVisible] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -62,10 +90,21 @@ export default function Settings() {
         .single();
 
       if (data) {
-        setProfile(data as Profile);
+        const p = data as any;
+        setProfile(p);
         setDisplayName(data.display_name);
         setUniversity(data.university || '');
         setBio(data.bio || '');
+        setRole(p.role || 'student');
+        setCurrentLocation(p.current_location || '');
+        setOrganization(p.organization || '');
+        setPosition(p.position || '');
+        setProfession(p.profession || '');
+        setGraduationYear(p.graduation_year ? String(p.graduation_year) : '');
+        setWillingToHelp(!!p.willing_to_help);
+        setContactVisible(!!p.contact_visible);
+        setPhone(p.phone || '');
+        setWhatsapp(p.whatsapp || '');
       }
     } catch (error) {
       console.error('Error fetching profile:', error);
@@ -78,14 +117,16 @@ export default function Settings() {
     e.preventDefault();
 
     try {
-      profileSchema.parse({ displayName, university, bio });
+      profileSchema.parse({
+        displayName, university, bio,
+        current_location: currentLocation, organization, position, profession, phone, whatsapp,
+      });
       setErrors({});
     } catch (error) {
       if (error instanceof z.ZodError) {
-        const newErrors: typeof errors = {};
+        const newErrors: Record<string,string> = {};
         error.errors.forEach((err) => {
-          const path = err.path[0] as keyof typeof errors;
-          newErrors[path] = err.message;
+          newErrors[String(err.path[0])] = err.message;
         });
         setErrors(newErrors);
         return;
@@ -103,6 +144,16 @@ export default function Settings() {
           display_name: displayName.trim(),
           university: university.trim() || null,
           bio: bio.trim() || null,
+          role: role as any,
+          current_location: currentLocation.trim() || null,
+          organization: organization.trim() || null,
+          position: position.trim() || null,
+          profession: profession.trim() || null,
+          graduation_year: graduationYear ? parseInt(graduationYear, 10) : null,
+          willing_to_help: willingToHelp,
+          contact_visible: contactVisible,
+          phone: phone.trim() || null,
+          whatsapp: whatsapp.trim() || null,
         })
         .eq('id', profile.id);
 
@@ -130,18 +181,7 @@ export default function Settings() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container max-w-2xl flex items-center h-16 px-4">
-          <Button variant="ghost" size="icon" onClick={() => navigate('/dashboard')}>
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <div className="flex items-center gap-2 ml-4">
-            <Sparkles className="w-5 h-5 text-primary" />
-            <span className="font-display font-semibold">Settings</span>
-          </div>
-        </div>
-      </header>
+      <TopNav />
 
       {/* Main Content */}
       <main className="container max-w-2xl py-8 px-4">
@@ -203,6 +243,71 @@ export default function Settings() {
                 </p>
               </div>
 
+              <div className="space-y-2">
+                <Label>Role</Label>
+                <Select value={role} onValueChange={setRole}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="student">Student</SelectItem>
+                    <SelectItem value="alumni">Alumni</SelectItem>
+                    <SelectItem value="leader">Leader</SelectItem>
+                    <SelectItem value="ostadh">Ostadh (Imam / Mentor)</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-sm text-muted-foreground">Determines the badge shown next to your name.</p>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="current_location">Current location</Label>
+                  <Input id="current_location" value={currentLocation} onChange={(e) => setCurrentLocation(e.target.value)} placeholder="e.g., Dubai, UAE" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="graduation_year">Graduation year</Label>
+                  <Input id="graduation_year" type="number" value={graduationYear} onChange={(e) => setGraduationYear(e.target.value)} placeholder="e.g., 2024" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="organization">Organization / Company</Label>
+                  <Input id="organization" value={organization} onChange={(e) => setOrganization(e.target.value)} placeholder="Where do you work / study now?" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="position">Position / Role</Label>
+                  <Input id="position" value={position} onChange={(e) => setPosition(e.target.value)} placeholder="e.g., Software Engineer" />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="profession">Profession / Field</Label>
+                  <Input id="profession" value={profession} onChange={(e) => setProfession(e.target.value)} placeholder="e.g., Medicine, Education, Engineering" />
+                </div>
+              </div>
+
+              <div className="space-y-3 rounded-lg border p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-base">Willing to help others</Label>
+                    <p className="text-sm text-muted-foreground">Show a "Helping" badge so people can reach out for guidance, jobs or services.</p>
+                  </div>
+                  <Switch checked={willingToHelp} onCheckedChange={setWillingToHelp} />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-base">Show contact info on my profile</Label>
+                    <p className="text-sm text-muted-foreground">Phone and WhatsApp will be visible to other signed-in members.</p>
+                  </div>
+                  <Switch checked={contactVisible} onCheckedChange={setContactVisible} />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Phone</Label>
+                  <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+1 555 555 5555" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="whatsapp">WhatsApp</Label>
+                  <Input id="whatsapp" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="+1 555 555 5555" />
+                </div>
+              </div>
+
               <div className="pt-4">
                 <Button type="submit" disabled={saving} className="gap-2">
                   <Save className="w-4 h-4" />
@@ -210,25 +315,6 @@ export default function Settings() {
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-
-        {/* Role Info */}
-        <Card className="border-0 shadow-soft mt-6 animate-fade-in" style={{ animationDelay: '0.1s' }}>
-          <CardHeader>
-            <CardTitle className="font-display text-lg">Your Role</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium capitalize">{profile?.role}</p>
-                <p className="text-sm text-muted-foreground">
-                  {profile?.role === 'student' 
-                    ? 'You are registered as a university student.' 
-                    : 'You are registered as an Ostadh (mentor/teacher).'}
-                </p>
-              </div>
-            </div>
           </CardContent>
         </Card>
       </main>
