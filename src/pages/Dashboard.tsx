@@ -297,7 +297,8 @@ export default function Dashboard() {
             </Card>
 
             <Card className="cursor-pointer hover:shadow-medium transition-shadow animate-fade-in group"
-                  style={{ animationDelay: '0.5s' }}>
+                  style={{ animationDelay: '0.5s' }}
+                  onClick={() => navigate('/circles')}>
               <CardContent className="flex items-center justify-between p-6">
                 <div className="flex items-center gap-4">
                   <div className="p-3 rounded-xl bg-muted">
