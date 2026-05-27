@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import CreateCircleDialog from '@/components/circles/CreateCircleDialog';
 import CircleCard from '@/components/circles/CircleCard';
+import TopNav from '@/components/TopNav';
+import RoleBadge from '@/components/RoleBadge';
 
 interface Profile {
   id: string;
@@ -141,50 +143,18 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container max-w-6xl flex items-center justify-between h-16 px-4">
-          <div className="flex items-center gap-3">
-            <Sparkles className="w-6 h-6 text-primary" />
-            <span className="font-display text-lg font-semibold">Muslim Community</span>
-          </div>
-          
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" className="relative">
-              <Bell className="w-5 h-5" />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-accent rounded-full" />
-            </Button>
-            
-            <div className="flex items-center gap-3">
-              <Avatar className="h-9 w-9">
-                <AvatarFallback className="bg-primary text-primary-foreground text-sm">
-                  {profile ? getInitials(profile.display_name) : 'U'}
-                </AvatarFallback>
-              </Avatar>
-              <div className="hidden md:block">
-                <p className="text-sm font-medium">{profile?.display_name}</p>
-                <p className="text-xs text-muted-foreground capitalize">{profile?.role}</p>
-              </div>
-            </div>
-
-            <Button variant="ghost" size="icon" onClick={() => navigate('/settings')}>
-              <Settings className="w-5 h-5" />
-            </Button>
-            
-            <Button variant="ghost" size="icon" onClick={handleSignOut}>
-              <LogOut className="w-5 h-5" />
-            </Button>
-          </div>
-        </div>
-      </header>
+      <TopNav />
 
       {/* Main Content */}
       <main className="container max-w-6xl py-8 px-4">
         {/* Welcome Section */}
         <div className="mb-8 animate-fade-in">
-          <h1 className="text-3xl font-display font-bold text-foreground mb-2">
-            Assalamu Alaikum, {profile?.display_name?.split(' ')[0]}
-          </h1>
+          <div className="flex items-center gap-3 mb-2">
+            <h1 className="text-3xl font-display font-bold text-foreground">
+              Assalamu Alaikum, {profile?.display_name?.split(' ')[0]}
+            </h1>
+            {profile && <RoleBadge role={profile.role} />}
+          </div>
           <p className="text-muted-foreground">
             Welcome back to your community. Here's what's happening.
           </p>
