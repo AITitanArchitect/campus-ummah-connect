@@ -24,6 +24,7 @@ export default function PublicCircles() {
   const { user, loading: authLoading } = useAuth();
   const [circles, setCircles] = useState<PublicCircle[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [joining, setJoining] = useState<string | null>(null);
 
@@ -31,12 +32,14 @@ export default function PublicCircles() {
 
   const fetchCircles = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const { data: circlesData } = await supabase
+      const { data: circlesData, error } = await supabase
         .from('circles')
         .select('id, name, description, owner_id')
         .eq('is_private', false)
         .order('created_at', { ascending: false });
+      if (error) throw error;
 
       const ids = (circlesData || []).map(c => c.id);
       const counts = new Map<string, number>();
@@ -62,13 +65,17 @@ export default function PublicCircles() {
       })));
     } catch (e) {
       console.error(e);
+      setLoadError('Could not load circles right now. The database may be paused.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleJoin = async (circleId: string) => {
-    if (!user) return;
+    if (!user) {
+      toast.info('Sign-in is currently turned off — joining circles will work once sign-in is re-enabled.');
+      return;
+    }
     setJoining(circleId);
     try {
       const { error } = await supabase
@@ -112,6 +119,10 @@ export default function PublicCircles() {
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[1,2,3].map(i => <Skeleton key={i} className="h-40 rounded-xl" />)}
           </div>
+        ) : loadError ? (
+          <Card className="border-destructive/40 bg-destructive/5">
+            <CardContent className="py-8 text-center text-sm text-destructive">{loadError}</CardContent>
+          </Card>
         ) : filtered.length === 0 ? (
           <Card className="border-dashed border-2">
             <CardContent className="py-12 text-center text-muted-foreground">

@@ -45,6 +45,7 @@ export default function Feed() {
   const { user, loading: authLoading } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>('all');
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -59,40 +60,51 @@ export default function Feed() {
 
   const fetchPosts = async () => {
     setLoading(true);
-    const { data: postsData } = await supabase
-      .from('posts')
-      .select('*')
-      .eq('is_active', true)
-      .order('created_at', { ascending: false })
-      .limit(200);
+    setLoadError(null);
+    try {
+      const { data: postsData, error } = await supabase
+        .from('posts')
+        .select('*')
+        .eq('is_active', true)
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) throw error;
 
-    const authorIds = [...new Set((postsData || []).map(p => p.author_id))];
-    const postIds = (postsData || []).map(p => p.id);
+      const authorIds = [...new Set((postsData || []).map(p => p.author_id))];
+      const postIds = (postsData || []).map(p => p.id);
 
-    const [{ data: authors }, { data: comments }] = await Promise.all([
-      authorIds.length
-        ? supabase.from('profiles').select('user_id, display_name, role').in('user_id', authorIds)
-        : Promise.resolve({ data: [] as any[] }),
-      postIds.length
-        ? supabase.from('post_comments').select('post_id').in('post_id', postIds)
-        : Promise.resolve({ data: [] as any[] }),
-    ]);
+      const [{ data: authors }, { data: comments }] = await Promise.all([
+        authorIds.length
+          ? supabase.from('profiles').select('user_id, display_name, role').in('user_id', authorIds)
+          : Promise.resolve({ data: [] as any[] }),
+        postIds.length
+          ? supabase.from('post_comments').select('post_id').in('post_id', postIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
 
-    const authorMap = new Map((authors || []).map((a: any) => [a.user_id, a]));
-    const commentCounts = new Map<string, number>();
-    (comments || []).forEach((c: any) => commentCounts.set(c.post_id, (commentCounts.get(c.post_id) || 0) + 1));
+      const authorMap = new Map((authors || []).map((a: any) => [a.user_id, a]));
+      const commentCounts = new Map<string, number>();
+      (comments || []).forEach((c: any) => commentCounts.set(c.post_id, (commentCounts.get(c.post_id) || 0) + 1));
 
-    setPosts((postsData || []).map((p: any) => ({
-      ...p,
-      author: authorMap.get(p.author_id),
-      comment_count: commentCounts.get(p.id) || 0,
-    })));
-    setLoading(false);
+      setPosts((postsData || []).map((p: any) => ({
+        ...p,
+        author: authorMap.get(p.author_id),
+        comment_count: commentCounts.get(p.id) || 0,
+      })));
+    } catch (e) {
+      console.error(e);
+      setLoadError('Could not load posts right now. The database may be paused.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user) {
+      toast.info('Sign-in is currently turned off — publishing posts will work once sign-in is re-enabled.');
+      return;
+    }
     if (title.trim().length < 3) return toast.error('Title too short');
     if (body.trim().length < 10) return toast.error('Please add more detail');
     setSubmitting(true);
@@ -184,6 +196,8 @@ export default function Feed() {
 
         {loading ? (
           <div className="space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-32 rounded-xl" />)}</div>
+        ) : loadError ? (
+          <Card className="border-destructive/40 bg-destructive/5"><CardContent className="py-8 text-center text-sm text-destructive">{loadError}</CardContent></Card>
         ) : filtered.length === 0 ? (
           <Card className="border-dashed border-2"><CardContent className="py-12 text-center text-muted-foreground">No posts yet. Be the first to share something.</CardContent></Card>
         ) : (

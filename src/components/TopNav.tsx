@@ -15,12 +15,12 @@ export default function TopNav() {
 
   return (
     <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-50">
-      <div className="container max-w-6xl flex items-center justify-between h-16 px-4 gap-4">
+      <div className="container max-w-6xl flex items-center justify-between h-16 px-3 sm:px-4 gap-2 sm:gap-4">
         <button onClick={() => navigate('/dashboard')} className="flex items-center gap-2 shrink-0">
           <Sparkles className="w-5 h-5 text-primary" />
           <span className="font-display font-semibold hidden sm:inline">Ummah Connect</span>
         </button>
-        <nav className="flex items-center gap-1 overflow-x-auto">
+        <nav className="flex items-center gap-1 overflow-x-auto no-scrollbar">
           {links.map(({ to, label, Icon }) => {
             const active = location.pathname === to || location.pathname.startsWith(to + '/');
             return (
@@ -29,16 +29,16 @@ export default function TopNav() {
                 variant={active ? 'secondary' : 'ghost'}
                 size="sm"
                 onClick={() => navigate(to)}
-                className="gap-2 shrink-0"
+                className="gap-1.5 shrink-0 px-2.5 sm:px-3"
               >
                 <Icon className="w-4 h-4" />
-                <span className="hidden md:inline">{label}</span>
+                <span className="text-xs sm:text-sm">{label}</span>
               </Button>
             );
           })}
         </nav>
         <div className="flex items-center gap-1 shrink-0">
-          <Button variant="ghost" size="icon" onClick={() => navigate('/settings')}>
+          <Button variant="ghost" size="icon" aria-label="Settings" onClick={() => navigate('/settings')}>
             <SettingsIcon className="w-5 h-5" />
           </Button>
         </div>

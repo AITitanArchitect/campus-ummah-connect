@@ -47,6 +47,7 @@ export default function Dashboard() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [circles, setCircles] = useState<Circle[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [createCircleOpen, setCreateCircleOpen] = useState(false);
 
   useEffect(() => {
@@ -54,6 +55,7 @@ export default function Dashboard() {
   }, [user]);
 
   const fetchData = async () => {
+    setLoadError(null);
     try {
       if (user) {
         const { data: profileData } = await supabase
@@ -88,15 +90,17 @@ export default function Dashboard() {
 
         setCircles(uniqueCircles);
       } else {
-        const { data: publicCircles } = await supabase
+        const { data: publicCircles, error } = await supabase
           .from('circles')
           .select('*')
           .eq('is_private', false)
           .order('created_at', { ascending: false });
+        if (error) throw error;
         setCircles((publicCircles || []) as Circle[]);
       }
     } catch (error) {
       console.error('Error fetching data:', error);
+      setLoadError('Could not load data right now. The database may be paused.');
     } finally {
       setLoading(false);
     }
@@ -144,7 +148,7 @@ export default function Dashboard() {
         <div className="mb-8 animate-fade-in">
           <div className="flex items-center gap-3 mb-2">
             <h1 className="text-3xl font-display font-bold text-foreground">
-              Assalamu Alaikum, {profile?.display_name?.split(' ')[0]}
+              {profile?.display_name ? `Assalamu Alaikum, ${profile.display_name.split(' ')[0]}` : 'Assalamu Alaikum'}
             </h1>
             {profile && <RoleBadge role={profile.role} />}
           </div>
@@ -152,6 +156,12 @@ export default function Dashboard() {
             Welcome back to your community. Here's what's happening.
           </p>
         </div>
+
+        {loadError && (
+          <Card className="mb-6 border-destructive/40 bg-destructive/5">
+            <CardContent className="py-4 text-sm text-destructive">{loadError}</CardContent>
+          </Card>
+        )}
 
         {/* Quick Stats */}
         <div className="grid sm:grid-cols-3 gap-4 mb-8">

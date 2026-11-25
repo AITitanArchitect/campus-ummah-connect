@@ -31,6 +31,7 @@ export default function Directory() {
   const { user, loading: authLoading } = useAuth();
   const [profiles, setProfiles] = useState<DirProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [helpOnly, setHelpOnly] = useState(false);
@@ -39,12 +40,20 @@ export default function Directory() {
 
   const fetchProfiles = async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from('profiles')
-      .select('id, user_id, display_name, university, current_location, organization, position, profession, willing_to_help, role')
-      .order('display_name');
-    setProfiles((data || []) as DirProfile[]);
-    setLoading(false);
+    setLoadError(null);
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, user_id, display_name, university, current_location, organization, position, profession, willing_to_help, role')
+        .order('display_name');
+      if (error) throw error;
+      setProfiles((data || []) as DirProfile[]);
+    } catch (e) {
+      console.error(e);
+      setLoadError('Could not load members right now. The database may be paused.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const filtered = useMemo(() => profiles.filter(p => {
@@ -95,6 +104,8 @@ export default function Directory() {
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[1,2,3,4,5,6].map(i => <Skeleton key={i} className="h-36 rounded-xl" />)}
           </div>
+        ) : loadError ? (
+          <Card className="border-destructive/40 bg-destructive/5"><CardContent className="py-8 text-center text-sm text-destructive">{loadError}</CardContent></Card>
         ) : filtered.length === 0 ? (
           <Card className="border-dashed border-2"><CardContent className="py-12 text-center text-muted-foreground">No members match these filters.</CardContent></Card>
         ) : (
