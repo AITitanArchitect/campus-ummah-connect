@@ -1,7 +1,6 @@
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
-import { Sparkles, LayoutDashboard, Users, Compass, Newspaper, Settings as SettingsIcon, LogOut } from 'lucide-react';
+import { Sparkles, LayoutDashboard, Users, Compass, Newspaper, Settings as SettingsIcon } from 'lucide-react';
 
 const links = [
   { to: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard },
@@ -13,7 +12,6 @@ const links = [
 export default function TopNav() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { signOut } = useAuth();
 
   return (
     <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-50">
@@ -42,9 +40,6 @@ export default function TopNav() {
         <div className="flex items-center gap-1 shrink-0">
           <Button variant="ghost" size="icon" onClick={() => navigate('/settings')}>
             <SettingsIcon className="w-5 h-5" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={async () => { await signOut(); navigate('/'); }}>
-            <LogOut className="w-5 h-5" />
           </Button>
         </div>
       </div>

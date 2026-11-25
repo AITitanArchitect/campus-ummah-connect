@@ -27,14 +27,9 @@ export default function PublicCircles() {
   const [search, setSearch] = useState('');
   const [joining, setJoining] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!authLoading && !user) navigate('/auth');
-  }, [user, authLoading, navigate]);
-
-  useEffect(() => { if (user) fetchCircles(); }, [user]);
+  useEffect(() => { fetchCircles(); }, [user]);
 
   const fetchCircles = async () => {
-    if (!user) return;
     setLoading(true);
     try {
       const { data: circlesData } = await supabase
@@ -56,14 +51,14 @@ export default function PublicCircles() {
 
         memberships?.forEach(m => {
           counts.set(m.circle_id, (counts.get(m.circle_id) || 0) + 1);
-          if (m.user_id === user.id) myMemberships.add(m.circle_id);
+          if (user && m.user_id === user.id) myMemberships.add(m.circle_id);
         });
       }
 
       setCircles((circlesData || []).map(c => ({
         ...c,
         member_count: counts.get(c.id) || 0,
-        is_member: myMemberships.has(c.id) || c.owner_id === user.id,
+        is_member: myMemberships.has(c.id) || (!!user && c.owner_id === user.id),
       })));
     } catch (e) {
       console.error(e);

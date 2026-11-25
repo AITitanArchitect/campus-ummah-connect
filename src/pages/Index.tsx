@@ -1,5 +1,4 @@
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { motion } from 'framer-motion';
@@ -13,18 +12,10 @@ import {
   MessageCircle,
   GraduationCap
 } from 'lucide-react';
-import { useEffect } from 'react';
 import heroPattern from '@/assets/hero-pattern.jpg';
 
 export default function Index() {
   const navigate = useNavigate();
-  const { user, loading } = useAuth();
-
-  useEffect(() => {
-    if (user && !loading) {
-      navigate('/dashboard');
-    }
-  }, [user, loading, navigate]);
 
   const features = [
     {
@@ -59,11 +50,11 @@ export default function Index() {
             <span className="font-display text-lg font-semibold">Muslim Community</span>
           </div>
           <div className="flex items-center gap-4">
-            <Button variant="ghost" onClick={() => navigate('/auth')}>
-              Sign In
+            <Button variant="ghost" onClick={() => navigate('/directory')}>
+              Directory
             </Button>
-            <Button onClick={() => navigate('/auth')}>
-              Join Now
+            <Button onClick={() => navigate('/dashboard')}>
+              Open App
             </Button>
           </div>
         </div>
@@ -119,8 +110,8 @@ export default function Index() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.5 }}
             >
-              <Button size="lg" className="gap-2 text-lg px-8" onClick={() => navigate('/auth')}>
-                Join the Community
+              <Button size="lg" className="gap-2 text-lg px-8" onClick={() => navigate('/dashboard')}>
+                Enter the Community
                 <ArrowRight className="w-5 h-5" />
               </Button>
               <Button size="lg" variant="outline" className="gap-2 text-lg px-8">
@@ -252,8 +243,8 @@ export default function Index() {
                     Connect with trusted peers, find mentorship, and grow in your faith 
                     while navigating university life.
                   </p>
-                  <Button size="lg" className="gap-2" onClick={() => navigate('/auth')}>
-                    Create Your Account
+                  <Button size="lg" className="gap-2" onClick={() => navigate('/dashboard')}>
+                    Explore the Community
                     <ArrowRight className="w-5 h-5" />
                   </Button>
                 </div>

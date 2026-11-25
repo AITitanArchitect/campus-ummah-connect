@@ -35,11 +35,7 @@ export default function Directory() {
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [helpOnly, setHelpOnly] = useState(false);
 
-  useEffect(() => {
-    if (!authLoading && !user) navigate('/auth');
-  }, [user, authLoading, navigate]);
-
-  useEffect(() => { if (user) fetchProfiles(); }, [user]);
+  useEffect(() => { fetchProfiles(); }, []);
 
   const fetchProfiles = async () => {
     setLoading(true);

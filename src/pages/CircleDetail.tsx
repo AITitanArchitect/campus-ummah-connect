@@ -53,16 +53,10 @@ export default function CircleDetail() {
   const [createAnnouncementOpen, setCreateAnnouncementOpen] = useState(false);
 
   useEffect(() => {
-    if (!authLoading && !user) {
-      navigate('/auth');
-    }
-  }, [user, authLoading, navigate]);
-
-  useEffect(() => {
-    if (user && id) {
+    if (id) {
       fetchCircleData();
     }
-  }, [user, id]);
+  }, [id]);
 
   const fetchCircleData = async () => {
     if (!id) return;

@@ -68,16 +68,12 @@ export default function Settings() {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (!authLoading && !user) {
-      navigate('/auth');
-    }
-  }, [user, authLoading, navigate]);
-
-  useEffect(() => {
     if (user) {
       fetchProfile();
+    } else if (!authLoading) {
+      setLoading(false);
     }
-  }, [user]);
+  }, [user, authLoading]);
 
   const fetchProfile = async () => {
     if (!user) return;
@@ -133,7 +129,10 @@ export default function Settings() {
       }
     }
 
-    if (!user || !profile) return;
+    if (!user || !profile) {
+      toast.info('Authentication is currently disabled — profile changes will save once sign-in is re-enabled.');
+      return;
+    }
 
     setSaving(true);
 

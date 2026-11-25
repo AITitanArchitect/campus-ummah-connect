@@ -18,8 +18,6 @@ export default function PublicProfile() {
   const [posts, setPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { if (!authLoading && !user) navigate('/auth'); }, [user, authLoading, navigate]);
-
   useEffect(() => {
     if (!userId) return;
     (async () => {

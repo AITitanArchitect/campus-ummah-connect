@@ -50,58 +50,51 @@ export default function Dashboard() {
   const [createCircleOpen, setCreateCircleOpen] = useState(false);
 
   useEffect(() => {
-    if (!authLoading && !user) {
-      navigate('/auth');
-    }
-  }, [user, authLoading, navigate]);
-
-  useEffect(() => {
-    if (user) {
-      fetchData();
-    }
+    fetchData();
   }, [user]);
 
   const fetchData = async () => {
-    if (!user) return;
-    
     try {
-      // Fetch profile
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('user_id', user.id)
-        .single();
-      
-      if (profileData) {
-        setProfile(profileData as Profile);
+      if (user) {
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('user_id', user.id)
+          .single();
+        if (profileData) setProfile(profileData as Profile);
+
+        const { data: ownedCircles } = await supabase
+          .from('circles')
+          .select('*')
+          .eq('owner_id', user.id);
+
+        const { data: memberCircles } = await supabase
+          .from('circle_memberships')
+          .select('circle_id, circles(*)')
+          .eq('user_id', user.id)
+          .eq('status', 'approved');
+
+        const allCircles = [
+          ...(ownedCircles || []),
+          ...(memberCircles?.map(m => m.circles).filter(Boolean) || []),
+        ];
+
+        const uniqueCircles = allCircles.reduce((acc, circle) => {
+          if (circle && !acc.find((c: Circle) => c.id === circle.id)) {
+            acc.push(circle);
+          }
+          return acc;
+        }, [] as Circle[]);
+
+        setCircles(uniqueCircles);
+      } else {
+        const { data: publicCircles } = await supabase
+          .from('circles')
+          .select('*')
+          .eq('is_private', false)
+          .order('created_at', { ascending: false });
+        setCircles((publicCircles || []) as Circle[]);
       }
-
-      // Fetch circles the user owns or is a member of
-      const { data: ownedCircles } = await supabase
-        .from('circles')
-        .select('*')
-        .eq('owner_id', user.id);
-
-      const { data: memberCircles } = await supabase
-        .from('circle_memberships')
-        .select('circle_id, circles(*)')
-        .eq('user_id', user.id)
-        .eq('status', 'approved');
-
-      const allCircles = [
-        ...(ownedCircles || []),
-        ...(memberCircles?.map(m => m.circles).filter(Boolean) || []),
-      ];
-
-      // Remove duplicates
-      const uniqueCircles = allCircles.reduce((acc, circle) => {
-        if (circle && !acc.find((c: Circle) => c.id === circle.id)) {
-          acc.push(circle);
-        }
-        return acc;
-      }, [] as Circle[]);
-
-      setCircles(uniqueCircles);
     } catch (error) {
       console.error('Error fetching data:', error);
     } finally {
@@ -114,7 +107,7 @@ export default function Dashboard() {
     navigate('/');
   };
 
-  if (authLoading || loading) {
+  if (loading) {
     return (
       <div className="min-h-screen bg-background">
         <div className="container max-w-6xl py-8">

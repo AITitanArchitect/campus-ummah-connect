@@ -55,8 +55,7 @@ export default function Feed() {
   const [category, setCategory] = useState<string>('general_help');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => { if (!authLoading && !user) navigate('/auth'); }, [user, authLoading, navigate]);
-  useEffect(() => { if (user) fetchPosts(); }, [user]);
+  useEffect(() => { fetchPosts(); }, []);
 
   const fetchPosts = async () => {
     setLoading(true);
