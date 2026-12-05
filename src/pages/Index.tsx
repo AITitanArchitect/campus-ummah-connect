@@ -20,8 +20,8 @@ export default function Index() {
   const features = [
     {
       icon: Users,
-      title: 'Trusted Circles',
-      description: 'Form small, moderated groups with peers and Ostadh who truly understand your journey.',
+      title: 'Verified Directory',
+      description: 'Connect with verified brothers, sisters, alumni, and Ustadh across colleges and regions.',
     },
     {
       icon: BookOpen,
@@ -44,16 +44,16 @@ export default function Index() {
     <div className="min-h-screen bg-background">
       {/* Navigation */}
       <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-sm border-b">
-        <div className="container max-w-6xl flex items-center justify-between h-16 px-4">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-6 h-6 text-primary" />
-            <span className="font-display text-lg font-semibold">Muslim Community</span>
+        <div className="container max-w-6xl flex items-center justify-between h-14 sm:h-16 px-3 sm:px-4 gap-2">
+          <div className="flex items-center gap-2 shrink-0">
+            <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
+            <span className="font-display text-base sm:text-lg font-semibold">Muslim Community</span>
           </div>
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" onClick={() => navigate('/directory')}>
+          <div className="flex items-center gap-2 sm:gap-4">
+            <Button variant="ghost" size="sm" onClick={() => navigate('/directory')}>
               Directory
             </Button>
-            <Button onClick={() => navigate('/dashboard')}>
+            <Button size="sm" onClick={() => navigate('/dashboard')}>
               Open App
             </Button>
           </div>
