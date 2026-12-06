@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import { isSupabaseConfigured, supabase, SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase';
 
 export interface UniversityItem {
@@ -177,26 +178,79 @@ export async function invokeEdgeJson<T>(
   return data as T;
 }
 
-export async function downloadBatchTemplate(): Promise<Blob> {
-  const headers = await getAuthHeaders();
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/leader-batch-template`, {
-    method: 'GET',
-    headers,
-  });
-  if (!res.ok) {
-    const data = await res.json().catch(() => null);
-    throw new Error(data?.detail || 'Failed to download template');
-  }
-  return res.blob();
+export function downloadBatchTemplate(leader?: UserProfile | null): void {
+  const sampleUni = leader?.university_short_name || leader?.university_name || 'UDOM';
+  const sampleCol = leader?.college_code || leader?.college_name || 'CIVE';
+  const sampleGender = leader?.gender || 'male';
+
+  const wb = XLSX.utils.book_new();
+  const membersSheet = XLSX.utils.aoa_to_sheet([
+    [
+      'display_name',
+      'email',
+      'gender',
+      'university',
+      'college',
+      'program',
+      'user_type',
+      'student_status',
+      'student_role',
+      'region',
+    ],
+    [
+      'Ali Hassan',
+      'ali.hassan@student.udom.ac.tz',
+      sampleGender,
+      sampleUni,
+      sampleCol,
+      'BSc Computer Science',
+      'student',
+      'active_uni',
+      'normal',
+      'Dodoma',
+    ],
+  ]);
+
+  const instructionsSheet = XLSX.utils.aoa_to_sheet([
+    ['Column', 'Required?', 'Allowed Values / Notes'],
+    ['display_name', 'Yes', 'Full name (last name in CAPITAL CASE is set as the default password, e.g. HASSAN)'],
+    ['email', 'Yes', 'Unique email address'],
+    ['gender', 'Yes', 'male or female (must match your leader scope)'],
+    ['university', 'Optional', 'University name or short name (e.g. UDOM). Defaults to your university.'],
+    ['college', 'Optional', 'College name or code (e.g. CIVE). Defaults to your college if scoped.'],
+    ['program', 'Optional', 'e.g. BSc Software Engineering'],
+    ['user_type', 'Optional', 'student (default) or ustadh'],
+    ['student_status', 'Optional', 'active_uni (default) or alumni'],
+    ['student_role', 'Optional', 'normal (default) or leader'],
+    ['region', 'Optional', 'Tanzania region (e.g. Dodoma, Dar es Salaam)'],
+    [
+      'Note',
+      'System',
+      "Default password is generated automatically as the CAPITAL CASE of the user's last name. Marital status is filled by the user in Settings.",
+    ],
+  ]);
+
+  XLSX.utils.book_append_sheet(wb, membersSheet, 'Members');
+  XLSX.utils.book_append_sheet(wb, instructionsSheet, 'Instructions');
+  XLSX.writeFile(wb, 'campus_ummah_batch_template.xlsx');
 }
 
 export async function uploadBatchFile(file: File): Promise<BatchUploadResult> {
-  const formData = new FormData();
-  formData.append('file', file);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const wb = XLSX.read(bytes, { type: 'array' });
+  const sheetName = wb.SheetNames[0];
+  if (!sheetName) {
+    throw new Error('The uploaded file contains no sheets.');
+  }
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName], {
+    defval: '',
+  });
+  if (!rows.length) {
+    throw new Error('The uploaded file contains no data rows.');
+  }
   return invokeEdgeJson<BatchUploadResult>('leader-batch-upload', {
     method: 'POST',
-    body: formData,
-    isFormData: true,
+    body: { rows },
   });
 }
 

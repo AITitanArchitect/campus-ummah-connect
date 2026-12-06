@@ -96,7 +96,7 @@ export default function LeaderConsole() {
   const isUniTop = !!user?.is_university_leader;
   const canManageColleges = isChief || isUniTop;
   const isCollegeScoped = !!user && !isChief && !isUniTop && !!user.college;
-  const isGenderScoped = !!user && !isChief && !isUniTop && !!user.gender;
+  const isGenderScoped = !!user && !isChief && !isUniTop && user.gender === 'female';
   const isMaleLeaderSelectingFemale =
     !!user && !user.is_admin && user.gender === 'male' && gender === 'female';
 
@@ -308,17 +308,9 @@ export default function LeaderConsole() {
     }
   };
 
-  const handleDownloadTemplate = async () => {
+  const handleDownloadTemplate = () => {
     try {
-      const blob = await downloadBatchTemplate();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'campus_ummah_batch_template.xlsx';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
+      downloadBatchTemplate(user);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Download failed');
     }
