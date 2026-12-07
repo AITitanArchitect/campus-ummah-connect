@@ -120,9 +120,9 @@ export default function Settings() {
     setSaving(true);
 
     try {
+      const isNormalStudent = user.user_type === 'student' && !user.is_leader;
       const payload: Record<string, unknown> = {
         display_name: displayName.trim(),
-        university: university.trim(),
         program: program.trim(),
         bio: bio.trim(),
         marital_status: maritalStatus,
@@ -136,8 +136,11 @@ export default function Settings() {
         phone_number: phone.trim(),
         whatsapp: whatsapp.trim(),
       };
-      if (user.user_type === 'student') {
-        payload.college = collegeId === 'none' ? null : Number(collegeId);
+      if (!isNormalStudent) {
+        payload.university = university.trim();
+        if (user.user_type === 'student') {
+          payload.college = collegeId === 'none' ? null : Number(collegeId);
+        }
       }
       if (!user.gender && gender) {
         payload.gender = gender;
@@ -259,8 +262,14 @@ export default function Settings() {
 
                 {user.user_type === 'student' && (
                   <div className="space-y-2">
-                    <Label>College Category</Label>
-                    <Select value={collegeId} onValueChange={setCollegeId}>
+                    <Label>
+                      College Category {!user.is_leader ? '(Locked — managed by your Leader)' : ''}
+                    </Label>
+                    <Select
+                      value={collegeId}
+                      onValueChange={setCollegeId}
+                      disabled={!user.is_leader}
+                    >
                       <SelectTrigger><SelectValue placeholder="Select your college" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">Unassigned</SelectItem>
@@ -276,12 +285,15 @@ export default function Settings() {
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="university">University</Label>
+                    <Label htmlFor="university">
+                      University {user.user_type === 'student' && !user.is_leader ? '(Locked — managed by your Leader)' : ''}
+                    </Label>
                     <Input
                       id="university"
                       value={university}
                       onChange={(e) => setUniversity(e.target.value)}
                       placeholder="University name"
+                      disabled={user.user_type === 'student' && !user.is_leader}
                     />
                   </div>
                   <div className="space-y-2">
