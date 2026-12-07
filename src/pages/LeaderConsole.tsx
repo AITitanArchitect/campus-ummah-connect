@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
+import { translateGender, translateMarital } from '@/lib/i18n';
 import {
   api,
   CollegeItem,
@@ -44,6 +46,7 @@ import {
 export default function LeaderConsole() {
   const navigate = useNavigate();
   const { user, loading: authLoading, refreshUser } = useAuth();
+  const { lang, t } = useLanguage();
 
   const [universities, setUniversities] = useState<UniversityItem[]>([]);
   const [colleges, setColleges] = useState<CollegeItem[]>([]);
@@ -178,7 +181,7 @@ export default function LeaderConsole() {
         email: email.trim(),
         user_type: userType,
         gender: isGenderScoped && user?.gender ? user.gender : gender,
-        program: program.trim(),
+        program: userType === 'student' ? program.trim() : '',
         university_ref: universityId ? Number(universityId) : null,
         college: collegeId !== 'none' ? Number(collegeId) : null,
       };
@@ -354,12 +357,10 @@ export default function LeaderConsole() {
           <Card className="border-0 shadow-soft text-center">
             <CardContent className="py-10 space-y-4">
               <ShieldCheck className="w-10 h-10 text-muted-foreground mx-auto" />
-              <h2 className="text-xl font-display font-bold">Leader Access Only</h2>
-              <p className="text-sm text-muted-foreground">
-                Only Student Leaders can access this console within their University and College scope.
-              </p>
+              <h2 className="text-xl font-display font-bold">{t('lcAccessRestricted')}</h2>
+              <p className="text-sm text-muted-foreground">{t('lcOnlyLeaders')}</p>
               <Button onClick={() => navigate(user ? '/dashboard' : '/auth')}>
-                {user ? 'Back to Dashboard' : 'Sign In'}
+                {user ? t('lcBackToDash') : t('signIn')}
               </Button>
             </CardContent>
           </Card>
@@ -376,22 +377,22 @@ export default function LeaderConsole() {
 
   const teacherTerm =
     isChief || isUniTop
-      ? 'Ustadh / Ustadhat'
+      ? t('ustadhAll')
       : user.gender === 'female'
-        ? 'Ustadhat'
-        : 'Ustadh';
+        ? t('ustadhGroupFemale')
+        : t('ustadhGroupMale');
   const studentTerm =
     isChief || isUniTop
-      ? 'Students'
+      ? t('students')
       : user.gender === 'female'
-        ? 'Sisters'
-        : 'Brothers';
+        ? t('sisters')
+        : t('brothers');
 
   const tierDescription = isChief
-    ? 'Chief Leader (UDOM → CIVE): Manage Universities, Colleges & appoint 1 Male University Top Leader per university'
+    ? `${t('roleChiefLeader')} · ${user.university_short_name || 'UDOM'}`
     : isUniTop
-      ? `University Top Leader (${user.university_short_name || user.university_name}): Oversees both Brothers & Sisters across all colleges`
-      : `${user.gender === 'female' ? 'Sister' : 'Brother'} College Leader (${user.college_code || user.college_name}): Scoped to ${studentTerm} & ${teacherTerm}`;
+      ? `${t('roleUniTopLeader')} (${user.university_short_name || user.university_name})`
+      : `${user.gender === 'female' ? t('roleSisterLeader') : t('roleBrotherLeader')} (${user.college_code || user.college_name})`;
 
   return (
     <div className="min-h-screen bg-background">
@@ -400,12 +401,12 @@ export default function LeaderConsole() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <ShieldCheck className="w-6 h-6 text-primary shrink-0" />
-            <h1 className="text-2xl sm:text-3xl font-display font-bold">Leader Console</h1>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold">{t('lcTitle')}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-2">
             <Badge variant="outline" className="gap-1">
               <Landmark className="w-3.5 h-3.5 shrink-0" />
-              {user.university_name || 'All Universities'}
+              {user.university_name || t('dirAllUniversities')}
             </Badge>
             {user.college_name && (
               <Badge variant="outline" className="gap-1">
@@ -413,7 +414,7 @@ export default function LeaderConsole() {
                 {user.college_code ? `${user.college_code} — ${user.college_name}` : user.college_name}
               </Badge>
             )}
-            <Badge variant="secondary" className="whitespace-normal text-left h-auto py-1">
+            <Badge variant="secondary" className="whitespace-normal text-start h-auto py-1">
               {tierDescription}
             </Badge>
           </div>
@@ -427,7 +428,9 @@ export default function LeaderConsole() {
               </div>
               <div>
                 <p className="text-2xl font-display font-bold">{students.length}</p>
-                <p className="text-xs text-muted-foreground">Scoped {studentTerm} (Uni + Alumni)</p>
+                <p className="text-xs text-muted-foreground">
+                  {t('lcScopedStudents', { term: studentTerm })}
+                </p>
               </div>
             </CardContent>
           </Card>
@@ -438,7 +441,9 @@ export default function LeaderConsole() {
               </div>
               <div>
                 <p className="text-2xl font-display font-bold">{ustadhs.length}</p>
-                <p className="text-xs text-muted-foreground">Scoped {teacherTerm}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t('lcScopedTeachers', { term: teacherTerm })}
+                </p>
               </div>
             </CardContent>
           </Card>
@@ -449,7 +454,7 @@ export default function LeaderConsole() {
               </div>
               <div>
                 <p className="text-2xl font-display font-bold">{colleges.length}</p>
-                <p className="text-xs text-muted-foreground">Colleges</p>
+                <p className="text-xs text-muted-foreground">{t('lcColleges')}</p>
               </div>
             </CardContent>
           </Card>
@@ -458,21 +463,22 @@ export default function LeaderConsole() {
         <Tabs defaultValue="onboard" className="space-y-6">
           <TabsList className="flex flex-wrap w-full h-auto justify-start gap-1.5 p-1.5">
             <TabsTrigger value="onboard" className="gap-1.5 text-xs sm:text-sm">
-              <UserPlus className="w-4 h-4 shrink-0" /> Add {studentTerm} / {teacherTerm}
+              <UserPlus className="w-4 h-4 shrink-0" />{' '}
+              {t('lcTabOnboard', { students: studentTerm, teachers: teacherTerm })}
             </TabsTrigger>
             <TabsTrigger value="batch" className="gap-1.5 text-xs sm:text-sm">
-              <FileSpreadsheet className="w-4 h-4 shrink-0" /> Batch Excel
+              <FileSpreadsheet className="w-4 h-4 shrink-0" /> {t('lcTabBatch')}
             </TabsTrigger>
             <TabsTrigger value="colleges" className="gap-1.5 text-xs sm:text-sm">
-              <Building2 className="w-4 h-4 shrink-0" /> Universities &amp; Colleges
+              <Building2 className="w-4 h-4 shrink-0" /> {t('lcTabColleges')}
             </TabsTrigger>
             <TabsTrigger value="manage" className="gap-1.5 text-xs sm:text-sm">
-              <Users className="w-4 h-4 shrink-0" /> Manage Members
+              <Users className="w-4 h-4 shrink-0" /> {t('lcTabManage')}
             </TabsTrigger>
             <TabsTrigger value="contacts" className="gap-1.5 text-xs sm:text-sm">
-              <Phone className="w-4 h-4 shrink-0" /> Contact Requests
+              <Phone className="w-4 h-4 shrink-0" /> {t('lcTabContacts')}
               {contactRequests.filter((r) => r.status === 'pending').length > 0 && (
-                <Badge variant="secondary" className="ml-1">
+                <Badge variant="secondary" className="ms-1">
                   {contactRequests.filter((r) => r.status === 'pending').length}
                 </Badge>
               )}
@@ -483,7 +489,7 @@ export default function LeaderConsole() {
             <Card className="border-0 shadow-soft">
               <CardHeader>
                 <CardTitle className="font-display">
-                  Register {userType === 'ustadh' ? teacherTerm : studentTerm}
+                  {t('lcRegTitle', { term: userType === 'ustadh' ? teacherTerm : studentTerm })}
                 </CardTitle>
                 <CardDescription>
                   {isChief
@@ -497,7 +503,7 @@ export default function LeaderConsole() {
                 <form onSubmit={handleRegisterMember} className="space-y-4">
                   <div className="grid sm:grid-cols-3 gap-4">
                     <div className="space-y-2">
-                      <Label>User Type</Label>
+                      <Label>{t('lcUserType')}</Label>
                       <Select
                         value={userType}
                         onValueChange={(v) => setUserType(v as 'student' | 'ustadh')}
@@ -505,8 +511,8 @@ export default function LeaderConsole() {
                       >
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="student">Student</SelectItem>
-                          <SelectItem value="ustadh">Teacher ({teacherTerm})</SelectItem>
+                          <SelectItem value="student">{t('student')}</SelectItem>
+                          <SelectItem value="ustadh">{teacherTerm}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -514,7 +520,7 @@ export default function LeaderConsole() {
                     {userType === 'student' && (
                       <>
                         <div className="space-y-2">
-                          <Label>Student State</Label>
+                          <Label>{t('lcStudentState')}</Label>
                           <Select
                             value={studentStatus}
                             onValueChange={(v) => setStudentStatus(v as 'active_uni' | 'alumni')}
@@ -522,14 +528,14 @@ export default function LeaderConsole() {
                           >
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="active_uni">Active Uni Student</SelectItem>
-                              <SelectItem value="alumni">Alumni Student</SelectItem>
+                              <SelectItem value="active_uni">{t('lcActiveStudent')}</SelectItem>
+                              <SelectItem value="alumni">{t('lcAlumniStudent')}</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
 
                         <div className="space-y-2">
-                          <Label>Uni Student Role</Label>
+                          <Label>{t('lcStudentRole')}</Label>
                           <Select
                             value={studentStatus === 'alumni' ? 'normal' : studentRole}
                             onValueChange={(v) => setStudentRole(v as 'normal' | 'leader')}
@@ -537,8 +543,8 @@ export default function LeaderConsole() {
                           >
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="normal">Normal Student</SelectItem>
-                              <SelectItem value="leader">College Leader</SelectItem>
+                              <SelectItem value="normal">{t('lcNormalStudent')}</SelectItem>
+                              <SelectItem value="leader">{t('lcCollegeLeader')}</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -548,13 +554,15 @@ export default function LeaderConsole() {
 
                   {isMaleLeaderSelectingFemale && (
                     <div className="rounded-lg border bg-amber-500/10 border-amber-500/30 p-3 text-xs text-amber-900 dark:text-amber-200">
-                      Male leaders can only appoint a <strong>Female College Leader</strong>. The Female College Leader will add and manage female students, female alumni, and Ustadhat.
+                      {t('lcMaleFemaleNotice')}
                     </div>
                   )}
 
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>University {!isChief ? '(Scoped)' : ''}</Label>
+                      <Label>
+                        {t('lcUniLabel')} {!isChief ? t('lcScopedTag') : ''}
+                      </Label>
                       <Select
                         value={universityId}
                         onValueChange={(v) => {
@@ -563,7 +571,7 @@ export default function LeaderConsole() {
                         }}
                         disabled={!isChief}
                       >
-                        <SelectTrigger><SelectValue placeholder="Select university" /></SelectTrigger>
+                        <SelectTrigger><SelectValue placeholder={t('lcSelectUni')} /></SelectTrigger>
                         <SelectContent>
                           {universities.map((u) => (
                             <SelectItem key={u.id} value={String(u.id)}>
@@ -575,15 +583,17 @@ export default function LeaderConsole() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label>College Category {isCollegeScoped ? '(Scoped)' : ''}</Label>
+                      <Label>
+                        {t('lcCollegeLabel')} {isCollegeScoped ? t('lcScopedTag') : ''}
+                      </Label>
                       <Select
                         value={collegeId}
                         onValueChange={setCollegeId}
                         disabled={isCollegeScoped}
                       >
-                        <SelectTrigger><SelectValue placeholder="Select college" /></SelectTrigger>
+                        <SelectTrigger><SelectValue placeholder={t('lcSelectCollege')} /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="none">Unassigned</SelectItem>
+                          <SelectItem value="none">{t('unassigned')}</SelectItem>
                           {scopedColleges.map((c) => (
                             <SelectItem key={c.id} value={String(c.id)}>
                               {c.name} {c.code ? `(${c.code})` : ''}
@@ -596,16 +606,12 @@ export default function LeaderConsole() {
 
                   {isChief && userType === 'student' && studentStatus === 'active_uni' && studentRole === 'leader' && (
                     <div className="flex items-center justify-between rounded-lg border bg-emerald-500/5 border-emerald-600/20 p-4">
-                      <div className="space-y-0.5 pr-4">
+                      <div className="space-y-0.5 pe-4">
                         <Label className="text-base flex items-center gap-1.5">
                           <Crown className="w-4 h-4 text-emerald-700" />
-                          Grant University Top Leader Permission
+                          {t('lcGrantUniTop')}
                         </Label>
-                        <p className="text-xs text-muted-foreground">
-                          Only <strong>one Male College Leader</strong> per university can hold this role, overseeing both Brothers and Sisters across all colleges of that university.
-                          {gender !== 'male' ? ' (Select Male gender to enable)' : ''}
-                          {collegeId === 'none' ? ' (Select a College first)' : ''}
-                        </p>
+                        <p className="text-xs text-muted-foreground">{t('lcGrantUniTopDesc')}</p>
                       </div>
                       <Switch
                         checked={appointUniLeader}
@@ -617,16 +623,16 @@ export default function LeaderConsole() {
 
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Full / Display Name</Label>
+                      <Label>{t('lcFullName')}</Label>
                       <Input
                         value={displayName}
                         onChange={(e) => setDisplayName(e.target.value)}
-                        placeholder={userType === 'ustadh' ? 'Ustadh / Ustadhat Name' : 'Student Name'}
+                        placeholder={t('lcFullName')}
                         required
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>Email</Label>
+                      <Label>{t('lcEmail')}</Label>
                       <Input
                         type="email"
                         value={email}
@@ -637,9 +643,11 @@ export default function LeaderConsole() {
                     </div>
                   </div>
 
-                  <div className="grid sm:grid-cols-2 gap-4">
+                  <div className={userType === 'student' ? 'grid sm:grid-cols-2 gap-4' : 'grid gap-4'}>
                     <div className="space-y-2">
-                      <Label>Gender {isGenderScoped ? '(Scoped)' : ''}</Label>
+                      <Label>
+                        {t('lcGenderLabel')} {isGenderScoped ? t('lcScopedTag') : ''}
+                      </Label>
                       <Select
                         value={gender}
                         onValueChange={(v) => setGender(v as 'male' | 'female')}
@@ -647,32 +655,30 @@ export default function LeaderConsole() {
                       >
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="male">Male (Brother / Ustadh)</SelectItem>
-                          <SelectItem value="female">Female (Sister / Ustadhat)</SelectItem>
+                          <SelectItem value="male">{t('lcMaleLabel')}</SelectItem>
+                          <SelectItem value="female">{t('lcFemaleLabel')}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="space-y-2">
-                      <Label>Program / Specialization (optional)</Label>
-                      <Input
-                        value={program}
-                        onChange={(e) => setProgram(e.target.value)}
-                        placeholder="e.g., BSc Software Engineering"
-                      />
-                    </div>
+                    {userType === 'student' && (
+                      <div className="space-y-2">
+                        <Label>{t('lcProgramOpt')}</Label>
+                        <Input
+                          value={program}
+                          onChange={(e) => setProgram(e.target.value)}
+                          placeholder={t('setProgramPlaceholder')}
+                        />
+                      </div>
+                    )}
                   </div>
 
-                  <p className="text-xs text-muted-foreground">
-                    The temporary password is automatically set to the <strong>UPPERCASE</strong> of the member&apos;s last name, padded with <code>@</code> if under 6 characters (e.g. <code>Ali Hassan</code> → <code>HASSAN</code>, <code>Salum</code> → <code>SALUM@</code>). They will be forced to change it on first login.
-                  </p>
+                  <p className="text-xs text-muted-foreground">{t('lcTempPwdNote')}</p>
 
                   <Button type="submit" disabled={submittingMember} className="gap-2">
                     <UserPlus className="w-4 h-4" />
                     {submittingMember
-                      ? 'Registering...'
-                      : userType === 'ustadh'
-                        ? `Add ${teacherTerm}`
-                        : `Add ${studentTerm}`}
+                      ? t('lcRegistering')
+                      : t('lcAddBtn', { term: userType === 'ustadh' ? teacherTerm : studentTerm })}
                   </Button>
                 </form>
               </CardContent>
@@ -682,27 +688,23 @@ export default function LeaderConsole() {
           <TabsContent value="batch" className="space-y-6">
             <Card className="border-0 shadow-soft">
               <CardHeader>
-                <CardTitle className="font-display">Batch Upload via Excel</CardTitle>
-                <CardDescription>
-                  Download the pre-formatted Excel template, fill in member rows (name, email, gender, university, college, program, etc.), and upload it here. Your leader scope rules are enforced on every row.
-                </CardDescription>
+                <CardTitle className="font-display">{t('lcBatchTitle')}</CardTitle>
+                <CardDescription>{t('lcBatchDesc')}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="rounded-lg border bg-muted/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
-                    <p className="font-medium text-sm">Step 1: Download Excel Template</p>
-                    <p className="text-xs text-muted-foreground">
-                      Includes columns (<code>display_name</code>, <code>email</code>, <code>gender</code>, <code>university</code>, <code>college</code>, <code>program</code>, <code>region</code>) and an Instructions sheet. Default passwords are automatically set to the <strong>CAPITAL CASE</strong> of each user&apos;s last name.
-                    </p>
+                    <p className="font-medium text-sm">{t('lcBatchStep1')}</p>
+                    <p className="text-xs text-muted-foreground">{t('lcBatchStep1Desc')}</p>
                   </div>
                   <Button type="button" variant="outline" onClick={handleDownloadTemplate} className="gap-2 shrink-0">
-                    <Download className="w-4 h-4" /> Download Template (.xlsx)
+                    <Download className="w-4 h-4" /> {t('lcBatchDownloadBtn')}
                   </Button>
                 </div>
 
                 <form onSubmit={handleBatchUpload} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="batch-excel-file">Step 2: Upload Filled Excel (.xlsx) or CSV (.csv)</Label>
+                    <Label htmlFor="batch-excel-file">{t('lcBatchStep2')}</Label>
                     <Input
                       id="batch-excel-file"
                       type="file"
@@ -712,7 +714,7 @@ export default function LeaderConsole() {
                   </div>
                   <Button type="submit" disabled={!batchFile || uploadingBatch} className="gap-2">
                     <Upload className="w-4 h-4" />
-                    {uploadingBatch ? 'Uploading & Registering...' : 'Upload & Register Batch'}
+                    {uploadingBatch ? t('lcBatchUploading') : t('lcBatchUploadBtn')}
                   </Button>
                 </form>
 
@@ -743,24 +745,22 @@ export default function LeaderConsole() {
             {isChief && (
               <Card className="border-0 shadow-soft">
                 <CardHeader>
-                  <CardTitle className="font-display">Add University (Top Hierarchy)</CardTitle>
-                  <CardDescription>
-                    Chief Leader (UDOM → CIVE) can create Universities and view each university's Top Leader.
-                  </CardDescription>
+                  <CardTitle className="font-display">{t('lcAddUniTitle')}</CardTitle>
+                  <CardDescription>{t('lcAddUniDesc')}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleCreateUniversity} className="grid sm:grid-cols-4 gap-3 items-end">
                     <div className="space-y-2 sm:col-span-2">
-                      <Label>University Name</Label>
+                      <Label>{t('lcUniName')}</Label>
                       <Input
                         value={uniName}
                         onChange={(e) => setUniName(e.target.value)}
-                        placeholder="e.g., University of Dar es Salaam"
+                        placeholder={t('lcUniName')}
                         required
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>Short Name</Label>
+                      <Label>{t('lcShortName')}</Label>
                       <Input
                         value={uniShort}
                         onChange={(e) => setUniShort(e.target.value)}
@@ -768,7 +768,7 @@ export default function LeaderConsole() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>City</Label>
+                      <Label>{t('lcCity')}</Label>
                       <Input
                         value={uniCity}
                         onChange={(e) => setUniCity(e.target.value)}
@@ -777,7 +777,7 @@ export default function LeaderConsole() {
                     </div>
                     <Button type="submit" disabled={submittingUni} className="gap-2 sm:col-span-4 w-fit">
                       <Plus className="w-4 h-4" />
-                      {submittingUni ? 'Adding...' : 'Add University'}
+                      {submittingUni ? t('lcAdding') : t('lcAddUniBtn')}
                     </Button>
                   </form>
                 </CardContent>
@@ -793,12 +793,12 @@ export default function LeaderConsole() {
                       {u.short_name && <Badge variant="outline">{u.short_name}</Badge>}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {u.city ? `${u.city} · ` : ''}{u.college_count} Colleges · {u.member_count} Members
+                      {u.city ? `${u.city} · ` : ''}{u.college_count} {t('lcColleges')} · {u.member_count} {t('students')}
                     </p>
                     <div className="pt-1">
                       <Badge variant={u.university_leader_name ? 'default' : 'secondary'} className="text-xs gap-1">
                         <Crown className="w-3 h-3" />
-                        Top University Leader: {u.university_leader_name || 'Not assigned yet'}
+                        {t('lcTopUniLeader')}: {u.university_leader_name || t('lcNotAssignedYet')}
                       </Badge>
                     </div>
                   </CardContent>
@@ -809,21 +809,21 @@ export default function LeaderConsole() {
             {canManageColleges && (
               <Card className="border-0 shadow-soft">
                 <CardHeader>
-                  <CardTitle className="font-display">Add College Category</CardTitle>
-                  <CardDescription>
-                    Colleges belong to a university and track Male &amp; Female College Leader coverage.
-                  </CardDescription>
+                  <CardTitle className="font-display">{t('lcAddCollegeTitle')}</CardTitle>
+                  <CardDescription>{t('lcAddCollegeDesc')}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleCreateCollege} className="space-y-4">
                     <div className="space-y-2">
-                      <Label>University {!isChief ? '(Scoped)' : ''}</Label>
+                      <Label>
+                        {t('lcUniLabel')} {!isChief ? t('lcScopedTag') : ''}
+                      </Label>
                       <Select
                         value={collegeUniId}
                         onValueChange={setCollegeUniId}
                         disabled={!isChief}
                       >
-                        <SelectTrigger><SelectValue placeholder="Select university" /></SelectTrigger>
+                        <SelectTrigger><SelectValue placeholder={t('lcSelectUni')} /></SelectTrigger>
                         <SelectContent>
                           {universities.map((u) => (
                             <SelectItem key={u.id} value={String(u.id)}>
@@ -835,35 +835,35 @@ export default function LeaderConsole() {
                     </div>
                     <div className="grid sm:grid-cols-3 gap-4">
                       <div className="space-y-2 sm:col-span-2">
-                        <Label>College Name</Label>
+                        <Label>{t('lcCollegeName')}</Label>
                         <Input
                           value={collegeName}
                           onChange={(e) => setCollegeName(e.target.value)}
-                          placeholder="e.g., College of ICT"
+                          placeholder={t('lcCollegeName')}
                           required
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label>Short Code</Label>
+                        <Label>{t('lcShortCode')}</Label>
                         <Input
                           value={collegeCode}
                           onChange={(e) => setCollegeCode(e.target.value)}
-                          placeholder="e.g., CoICT"
+                          placeholder="CoICT"
                         />
                       </div>
                     </div>
                     <div className="space-y-2">
-                      <Label>Description (optional)</Label>
+                      <Label>{t('lcDescOpt')}</Label>
                       <Textarea
                         value={collegeDesc}
                         onChange={(e) => setCollegeDesc(e.target.value)}
                         rows={2}
-                        placeholder="Departments or notes for this college..."
+                        placeholder={t('lcDescOpt')}
                       />
                     </div>
                     <Button type="submit" disabled={submittingCollege} className="gap-2">
                       <Plus className="w-4 h-4" />
-                      {submittingCollege ? 'Adding...' : 'Add College Category'}
+                      {submittingCollege ? t('lcAdding') : t('lcAddCollegeBtn')}
                     </Button>
                   </form>
                 </CardContent>
@@ -883,13 +883,13 @@ export default function LeaderConsole() {
                         <p className="text-xs text-muted-foreground">{col.university_name}</p>
                       )}
                       <div className="flex flex-wrap gap-1.5 pt-2 text-xs">
-                        <Badge variant="secondary">Active Uni: {col.active_uni_count}</Badge>
-                        <Badge variant="secondary">Alumni: {col.alumni_count}</Badge>
+                        <Badge variant="secondary">{t('lcActiveUniCount', { n: col.active_uni_count })}</Badge>
+                        <Badge variant="secondary">{t('lcAlumniCount', { n: col.alumni_count })}</Badge>
                         <Badge variant={col.has_male_leader ? 'default' : 'outline'}>
-                          Male Leader: {col.has_male_leader ? 'Assigned' : 'Needed'}
+                          {t('lcMaleLeaderStatus', { s: col.has_male_leader ? t('lcAssigned') : t('lcNeeded') })}
                         </Badge>
                         <Badge variant={col.has_female_leader ? 'default' : 'outline'}>
-                          Female Leader: {col.has_female_leader ? 'Assigned' : 'Needed'}
+                          {t('lcFemaleLeaderStatus', { s: col.has_female_leader ? t('lcAssigned') : t('lcNeeded') })}
                         </Badge>
                       </div>
                     </div>
@@ -913,19 +913,15 @@ export default function LeaderConsole() {
             {user.user_type === 'student' && user.student_status === 'active_uni' && (
               <Card className="border-primary/20 shadow-soft">
                 <CardHeader>
-                  <CardTitle className="font-display text-lg">
-                    Graduate &amp; Hand Over Leadership
-                  </CardTitle>
-                  <CardDescription>
-                    When graduating, pass your leadership role to an active student of the same university, college, and gender. Your profile will become Alumni with a <strong>Former Leader</strong> badge.
-                  </CardDescription>
+                  <CardTitle className="font-display text-lg">{t('lcHandoverTitle')}</CardTitle>
+                  <CardDescription>{t('lcHandoverDesc')}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleHandover} className="flex flex-col sm:flex-row gap-3 items-end">
                     <div className="space-y-2 flex-1 w-full">
-                      <Label>Select Successor (Active Uni Student)</Label>
+                      <Label>{t('lcSelectSuccessor')}</Label>
                       <Select value={successorId} onValueChange={setSuccessorId}>
-                        <SelectTrigger><SelectValue placeholder="Choose eligible student..." /></SelectTrigger>
+                        <SelectTrigger><SelectValue placeholder={t('lcChooseEligible')} /></SelectTrigger>
                         <SelectContent>
                           {students
                             .filter(
@@ -945,7 +941,7 @@ export default function LeaderConsole() {
                       </Select>
                     </div>
                     <Button type="submit" disabled={!successorId || handingOver}>
-                      {handingOver ? 'Transferring...' : 'Hand Over & Graduate'}
+                      {handingOver ? t('lcTransferring') : t('lcHandoverBtn')}
                     </Button>
                   </form>
                 </CardContent>
@@ -953,13 +949,13 @@ export default function LeaderConsole() {
             )}
 
             <h2 className="text-xl font-display font-semibold">
-              Scoped Members ({students.length} {studentTerm})
+              {t('lcScopedMembersHeading', { n: students.length, term: studentTerm })}
             </h2>
             <div className="space-y-3">
               {students.length === 0 ? (
                 <Card className="border-dashed border-2">
                   <CardContent className="py-8 text-center text-muted-foreground text-sm">
-                    No students found in your scope yet.
+                    {t('lcNoStudentsScope')}
                   </CardContent>
                 </Card>
               ) : (
@@ -981,8 +977,9 @@ export default function LeaderConsole() {
                           {s.college_name && (
                             <Badge variant="outline">{s.college_code || s.college_name}</Badge>
                           )}
-                          <Badge variant="secondary" className="capitalize">
-                            {s.gender === 'female' ? 'Sister' : 'Brother'}{s.marital_status ? ` · ${s.marital_status}` : ''}
+                          <Badge variant="secondary">
+                            {translateGender(s.gender, lang)}
+                            {s.marital_status ? ` · ${translateMarital(s.marital_status, lang)}` : ''}
                           </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground">{s.email}</p>
@@ -995,8 +992,8 @@ export default function LeaderConsole() {
                         >
                           <SelectTrigger className="w-full sm:w-36 h-9 text-xs"><SelectValue /></SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="active_uni">Active Uni</SelectItem>
-                            <SelectItem value="alumni">Alumni</SelectItem>
+                            <SelectItem value="active_uni">{t('lcActiveUniShort')}</SelectItem>
+                            <SelectItem value="alumni">{t('lcAlumniShort')}</SelectItem>
                           </SelectContent>
                         </Select>
 
@@ -1007,8 +1004,8 @@ export default function LeaderConsole() {
                           >
                             <SelectTrigger className="w-full sm:w-36 h-9 text-xs"><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="normal">Normal Student</SelectItem>
-                              <SelectItem value="leader">College Leader</SelectItem>
+                              <SelectItem value="normal">{t('lcNormalStudent')}</SelectItem>
+                              <SelectItem value="leader">{t('lcCollegeLeader')}</SelectItem>
                             </SelectContent>
                           </Select>
                         )}
@@ -1029,7 +1026,7 @@ export default function LeaderConsole() {
                               }
                             >
                               <Crown className="w-3.5 h-3.5" />
-                              {s.is_university_leader ? 'Revoke Uni Top Leader' : 'Make Uni Top Leader'}
+                              {s.is_university_leader ? t('lcRevokeUniTop') : t('lcMakeUniTop')}
                             </Button>
                           )}
                       </div>
@@ -1043,15 +1040,13 @@ export default function LeaderConsole() {
           <TabsContent value="contacts" className="space-y-4">
             <Card className="border-0 shadow-soft">
               <CardHeader>
-                <CardTitle className="font-display">Cross-Gender Contact Requests</CardTitle>
-                <CardDescription>
-                  Requests from opposite-gender members asking for contact details of {studentTerm} in your college. Only the target member&apos;s same-gender College Leader can approve.
-                </CardDescription>
+                <CardTitle className="font-display">{t('lcContactsTitle')}</CardTitle>
+                <CardDescription>{t('lcContactsDesc', { term: studentTerm })}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 {contactRequests.length === 0 ? (
                   <p className="text-sm text-muted-foreground py-6 text-center">
-                    No contact requests to review right now.
+                    {t('lcNoContacts')}
                   </p>
                 ) : (
                   contactRequests.map((req) => (
@@ -1063,9 +1058,9 @@ export default function LeaderConsole() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-semibold">{req.requester_name}</span>
                           <Badge variant="outline" className="text-xs">
-                            {req.requester_gender === 'male' ? 'Brother' : 'Sister'}
+                            {translateGender(req.requester_gender, lang)}
                           </Badge>
-                          <span className="text-xs text-muted-foreground">requested contact for</span>
+                          <span className="text-xs text-muted-foreground">{t('lcRequestedContactFor')}</span>
                           <span className="font-semibold">{req.target_name}</span>
                           <Badge
                             variant={
@@ -1080,10 +1075,12 @@ export default function LeaderConsole() {
                             {req.status}
                           </Badge>
                         </div>
-                        <p className="text-sm text-muted-foreground">Reason: {req.reason}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {t('lcReason')}: {req.reason}
+                        </p>
                         {req.requester_university && (
                           <p className="text-xs text-muted-foreground">
-                            From: {req.requester_university}
+                            {req.requester_university}
                             {req.requester_college ? ` · ${req.requester_college}` : ''}
                           </p>
                         )}
@@ -1096,7 +1093,7 @@ export default function LeaderConsole() {
                             className="gap-1"
                             onClick={() => handleContactDecision(req.id, 'approved')}
                           >
-                            <Check className="w-4 h-4" /> Approve
+                            <Check className="w-4 h-4" /> {t('lcApprove')}
                           </Button>
                           <Button
                             size="sm"
@@ -1104,7 +1101,7 @@ export default function LeaderConsole() {
                             className="text-destructive gap-1"
                             onClick={() => handleContactDecision(req.id, 'rejected')}
                           >
-                            <X className="w-4 h-4" /> Reject
+                            <X className="w-4 h-4" /> {t('lcReject')}
                           </Button>
                         </div>
                       )}

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, PostItem, UserProfile } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
+import { translateGender, translateMarital } from '@/lib/i18n';
 import TopNav from '@/components/TopNav';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -30,6 +32,7 @@ export default function PublicProfile() {
   const { userId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { lang, t } = useLanguage();
   const [profile, setProfile] = useState<PublicProfileResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,11 +47,11 @@ export default function PublicProfile() {
       const data = await api.get<PublicProfileResponse>(`/users/${userId}/`);
       setProfile(data);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Profile not found.');
+      setErrorMsg(err instanceof Error ? err.message : t('profNotFound'));
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, t]);
 
   useEffect(() => {
     fetchProfile();
@@ -58,7 +61,7 @@ export default function PublicProfile() {
     e.preventDefault();
     if (!profile) return;
     if (reason.trim().length < 5) {
-      toast.error('Please enter a brief reason (at least 5 characters).');
+      toast.error(t('profReqMinErr'));
       return;
     }
     setSubmittingReq(true);
@@ -67,7 +70,7 @@ export default function PublicProfile() {
         target_id: profile.id,
         reason: reason.trim(),
       });
-      toast.success("Contact request sent to the member's same-gender College Leader.");
+      toast.success(t('profReqSentToast'));
       setReason('');
       setRequestOpen(false);
       fetchProfile();
@@ -93,7 +96,7 @@ export default function PublicProfile() {
     return (
       <div className="min-h-screen bg-background">
         <TopNav />
-        <div className="container max-w-3xl py-8">{errorMsg || 'Profile not found.'}</div>
+        <div className="container max-w-3xl py-8">{errorMsg || t('profNotFound')}</div>
       </div>
     );
   }
@@ -121,7 +124,7 @@ export default function PublicProfile() {
                 {initials}
               </AvatarFallback>
             </Avatar>
-            <div className="flex-1 space-y-2 text-center sm:text-left">
+            <div className="flex-1 space-y-2 text-center sm:text-start">
               <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
                 <h1 className="text-2xl font-display font-bold">{displayName}</h1>
                 <RoleBadge
@@ -140,14 +143,10 @@ export default function PublicProfile() {
                   </Badge>
                 )}
                 {profile.gender && (
-                  <Badge variant="outline">
-                    {profile.gender === 'male' ? 'Brother' : 'Sister'}
-                  </Badge>
+                  <Badge variant="outline">{translateGender(profile.gender, lang)}</Badge>
                 )}
                 {profile.marital_status && (
-                  <Badge variant="secondary" className="capitalize">
-                    {profile.marital_status}
-                  </Badge>
+                  <Badge variant="secondary">{translateMarital(profile.marital_status, lang)}</Badge>
                 )}
               </div>
               {profile.bio && <p className="text-muted-foreground">{profile.bio}</p>}
@@ -172,7 +171,11 @@ export default function PublicProfile() {
                     {profile.graduation_year ? ` · ${profile.graduation_year}` : ''}
                   </p>
                 )}
-                {profile.profession && <p>Profession: {profile.profession}</p>}
+                {profile.profession && (
+                  <p>
+                    {t('profProfession')}: {profile.profession}
+                  </p>
+                )}
               </div>
 
               {hasVisibleContact ? (
@@ -200,7 +203,7 @@ export default function PublicProfile() {
                       rel="noreferrer"
                       className="inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded-md border hover:bg-muted"
                     >
-                      <MessageSquare className="w-4 h-4" />WhatsApp
+                      <MessageSquare className="w-4 h-4" />{t('profWhatsapp')}
                     </a>
                   )}
                 </div>
@@ -209,7 +212,7 @@ export default function PublicProfile() {
                   {profile.contact_request_status === 'pending' ? (
                     <Badge variant="secondary" className="gap-1.5 py-1 px-3">
                       <ShieldCheck className="w-3.5 h-3.5" />
-                      Contact request pending approval by their same-gender College Leader
+                      {t('profPendingReq')}
                     </Badge>
                   ) : (
                     <>
@@ -221,12 +224,11 @@ export default function PublicProfile() {
                       >
                         <Lock className="w-3.5 h-3.5" />
                         {profile.contact_request_status === 'rejected'
-                          ? 'Request Contact Info Again'
-                          : 'Request Contact Info'}
+                          ? t('profRequestAgain')
+                          : t('profRequestBtn')}
                       </Button>
                       <p className="text-xs text-muted-foreground">
-                        Opposite-gender contact details require approval from their{' '}
-                        {profile.gender === 'female' ? 'Female' : 'Male'} College Leader.
+                        {profile.gender === 'female' ? t('profOppositeHintFemale') : t('profOppositeHintMale')}
                       </p>
                     </>
                   )}
@@ -234,7 +236,7 @@ export default function PublicProfile() {
               ) : !user ? (
                 <div className="pt-3">
                   <Button size="sm" variant="outline" onClick={() => navigate('/auth')}>
-                    Sign in to view or request contact info
+                    {t('profSignInToView')}
                   </Button>
                 </div>
               ) : null}
@@ -243,11 +245,11 @@ export default function PublicProfile() {
         </Card>
 
         <div>
-          <h2 className="text-xl font-display font-semibold mb-3">Recent Posts</h2>
+          <h2 className="text-xl font-display font-semibold mb-3">{t('profRecentPosts')}</h2>
           {!profile.posts || profile.posts.length === 0 ? (
             <Card className="border-dashed border-2">
               <CardContent className="py-8 text-center text-muted-foreground text-sm">
-                No posts yet.
+                {t('profNoPosts')}
               </CardContent>
             </Card>
           ) : (
@@ -270,31 +272,35 @@ export default function PublicProfile() {
       <Dialog open={requestOpen} onOpenChange={setRequestOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-display">Request Contact Information</DialogTitle>
+            <DialogTitle className="font-display">{t('profModalTitle')}</DialogTitle>
             <DialogDescription>
-              Your request for <strong>{displayName}</strong>&apos;s contact info will be reviewed by their{' '}
-              <strong>{profile.gender === 'female' ? 'Female' : 'Male'} College Leader</strong>
+              {t('profModalDescStart')}
+              <strong>{displayName}</strong>
+              {t('profModalDescMid')}
+              <strong>
+                {profile.gender === 'female' ? t('roleSisterLeader') : t('roleBrotherLeader')}
+              </strong>
               {profile.college_name ? ` (${profile.college_name})` : ''}.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleRequestContact} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="contact-reason">Reason for Request</Label>
+              <Label htmlFor="contact-reason">{t('profReasonLabel')}</Label>
               <Textarea
                 id="contact-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="e.g., Marriage inquiry through family, academic collaboration, or career mentorship..."
-                rows={4}
+                rows={3}
+                placeholder={t('profReasonPlaceholder')}
                 required
               />
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setRequestOpen(false)}>
-                Cancel
+              <Button type="button" variant="ghost" onClick={() => setRequestOpen(false)}>
+                {t('cancel')}
               </Button>
               <Button type="submit" disabled={submittingReq}>
-                {submittingReq ? 'Sending...' : 'Send Request'}
+                {submittingReq ? t('profSubmittingReq') : t('profSubmitReq')}
               </Button>
             </DialogFooter>
           </form>

@@ -1,22 +1,24 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { BookOpen, Users, ShieldCheck, Sparkles } from 'lucide-react';
+import { BookOpen, Users, ShieldCheck, Sparkles, Languages } from 'lucide-react';
 import { z } from 'zod';
 
 const loginSchema = z.object({
-  email: z.string().trim().min(2, { message: "Please enter your email or username" }).max(255),
-  password: z.string().min(1, { message: "Please enter your password" }).max(100),
+  email: z.string().trim().min(2, { message: 'Please enter your email or username' }).max(255),
+  password: z.string().min(1, { message: 'Please enter your password' }).max(100),
 });
 
 export default function Auth() {
   const navigate = useNavigate();
   const { user, signIn, loading } = useAuth();
+  const { t, toggleLang } = useLanguage();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [email, setEmail] = useState('');
@@ -52,7 +54,7 @@ export default function Auth() {
     if (error) {
       toast.error(error.message || 'Invalid credentials. Please try again.');
     } else {
-      toast.success('Assalamu Alaikum! Welcome back.');
+      toast.success(t('authSuccessToast'));
       navigate('/dashboard');
     }
     setIsSubmitting(false);
@@ -61,7 +63,7 @@ export default function Auth() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="animate-pulse-soft text-primary">Loading...</div>
+        <div className="animate-pulse-soft text-primary">{t('loading')}</div>
       </div>
     );
   }
@@ -73,10 +75,10 @@ export default function Auth() {
         <div className="relative z-10 flex flex-col justify-center px-12 xl:px-20 text-primary-foreground">
           <div className="mb-12">
             <h1 className="text-4xl xl:text-5xl font-display font-bold mb-4">
-              Muslim Community
+              {t('brandFull')}
             </h1>
             <p className="text-xl xl:text-2xl opacity-90 font-light">
-              For University Students &amp; Ustadh
+              {t('brandSubtitle')}
             </p>
           </div>
 
@@ -86,8 +88,8 @@ export default function Auth() {
                 <ShieldCheck className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="font-semibold text-lg">Leader-Verified Trust</h3>
-                <p className="opacity-80">Student Leaders onboard active students, alumni, and Ustadh by college.</p>
+                <h3 className="font-semibold text-lg">{t('authFeature1Title')}</h3>
+                <p className="opacity-80">{t('authFeature1Desc')}</p>
               </div>
             </div>
 
@@ -96,8 +98,8 @@ export default function Auth() {
                 <Users className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="font-semibold text-lg">Brothers &amp; Sisters Community</h3>
-                <p className="opacity-80">Connect with same-gender peers in your college and Ustadh mentors.</p>
+                <h3 className="font-semibold text-lg">{t('authFeature2Title')}</h3>
+                <p className="opacity-80">{t('authFeature2Desc')}</p>
               </div>
             </div>
 
@@ -106,44 +108,47 @@ export default function Auth() {
                 <BookOpen className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="font-semibold text-lg">Lifelong Alumni Continuity</h3>
-                <p className="opacity-80">Transition seamlessly from active university student to supportive alumni.</p>
+                <h3 className="font-semibold text-lg">{t('authFeature3Title')}</h3>
+                <p className="opacity-80">{t('authFeature3Desc')}</p>
               </div>
             </div>
           </div>
 
           <div className="mt-16 p-6 rounded-2xl bg-primary-foreground/10 backdrop-blur-sm">
-            <p className="italic opacity-90 text-lg">
-              "The believers are like one body; if one part suffers, the whole body responds with sleeplessness and fever."
-            </p>
-            <p className="mt-2 opacity-70 text-sm">— Prophet Muhammad ﷺ</p>
+            <p className="italic opacity-90 text-lg">{t('hadithQuote')}</p>
+            <p className="mt-2 opacity-70 text-sm">{t('hadithAuthor')}</p>
           </div>
         </div>
       </div>
 
-      <div className="flex-1 flex items-center justify-center p-6 lg:p-12 bg-background">
-        <div className="w-full max-w-md space-y-6">
+      <div className="flex-1 flex flex-col justify-between p-6 lg:p-12 bg-background">
+        <div className="flex justify-end">
+          <Button variant="outline" size="sm" onClick={toggleLang} className="gap-1.5 text-xs">
+            <Languages className="w-3.5 h-3.5" />
+            <span>{t('switchLangLabel')}</span>
+          </Button>
+        </div>
+
+        <div className="w-full max-w-md mx-auto space-y-6 my-auto">
           <div className="lg:hidden mb-8 text-center">
             <div className="inline-flex items-center gap-2 mb-4">
               <Sparkles className="w-8 h-8 text-primary" />
             </div>
             <h1 className="text-2xl font-display font-bold text-foreground">
-              Muslim Community
+              {t('brandFull')}
             </h1>
-            <p className="text-muted-foreground">For University Students &amp; Ustadh</p>
+            <p className="text-muted-foreground">{t('brandSubtitle')}</p>
           </div>
 
           <Card className="border-0 shadow-medium animate-scale-in">
             <CardHeader className="text-center pb-2">
-              <CardTitle className="text-2xl font-display">Welcome Back</CardTitle>
-              <CardDescription>
-                Sign in with the credentials issued by your Student Leader
-              </CardDescription>
+              <CardTitle className="text-2xl font-display">{t('authWelcomeBack')}</CardTitle>
+              <CardDescription>{t('authSignInDesc')}</CardDescription>
             </CardHeader>
             <CardContent className="pt-4">
               <form onSubmit={handleLogin} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="login-email">Email or Username</Label>
+                  <Label htmlFor="login-email">{t('authEmailLabel')}</Label>
                   <Input
                     id="login-email"
                     type="text"
@@ -158,7 +163,7 @@ export default function Auth() {
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="login-password">Password</Label>
+                  <Label htmlFor="login-password">{t('authPasswordLabel')}</Label>
                   <Input
                     id="login-password"
                     type="password"
@@ -173,21 +178,19 @@ export default function Auth() {
                   )}
                 </div>
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
-                  {isSubmitting ? 'Signing in...' : 'Sign In'}
+                  {isSubmitting ? t('authSigningIn') : t('signIn')}
                 </Button>
               </form>
 
               <div className="mt-6 rounded-lg border bg-muted/40 p-3.5 text-xs text-muted-foreground space-y-1">
-                <p className="font-semibold text-foreground">Need an account?</p>
-                <p>
-                  Open self-registration is disabled for community trust. Please contact your
-                  campus <strong>Student Leader</strong> to register you (as an Active Student,
-                  Alumni, or Ustadh) and assign your College category.
-                </p>
+                <p className="font-semibold text-foreground">{t('authNeedAccount')}</p>
+                <p>{t('authNeedAccountDesc')}</p>
               </div>
             </CardContent>
           </Card>
         </div>
+
+        <div />
       </div>
     </div>
   );

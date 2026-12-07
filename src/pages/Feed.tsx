@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
+import { translateCategory, translateMarital } from '@/lib/i18n';
 import { api, PostItem } from '@/lib/api';
 import TopNav from '@/components/TopNav';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -24,20 +26,22 @@ import RoleBadge from '@/components/RoleBadge';
 import { Plus, MapPin, MessageCircle, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDistanceToNow } from 'date-fns';
+import { ar as arLocale, enUS } from 'date-fns/locale';
 
-const CATEGORIES: { value: string; label: string; tone: string }[] = [
-  { value: 'job_offer', label: 'Job Offer', tone: 'bg-green-500/15 text-green-800 border-green-500/40 dark:text-green-200' },
-  { value: 'job_seek', label: 'Looking for Work', tone: 'bg-primary/15 text-primary border-primary/40' },
-  { value: 'marriage_support', label: 'Marriage Support', tone: 'bg-rose-500/15 text-rose-800 border-rose-500/40 dark:text-rose-200' },
-  { value: 'masjid_contribution', label: 'Masjid Contribution', tone: 'bg-amber-500/20 text-amber-900 border-amber-500/50 dark:text-amber-200' },
-  { value: 'mentorship', label: 'Mentorship', tone: 'bg-secondary text-secondary-foreground border-secondary' },
-  { value: 'general_help', label: 'General Help', tone: 'bg-slate-500/15 text-slate-800 border-slate-500/35 dark:text-slate-200' },
-  { value: 'announcement', label: 'Announcement', tone: 'bg-indigo-500/15 text-indigo-800 border-indigo-500/35 dark:text-indigo-200' },
+const CATEGORY_TONES: { value: string; tone: string }[] = [
+  { value: 'job_offer', tone: 'bg-green-500/15 text-green-800 border-green-500/40 dark:text-green-200' },
+  { value: 'job_seek', tone: 'bg-primary/15 text-primary border-primary/40' },
+  { value: 'marriage_support', tone: 'bg-rose-500/15 text-rose-800 border-rose-500/40 dark:text-rose-200' },
+  { value: 'masjid_contribution', tone: 'bg-amber-500/20 text-amber-900 border-amber-500/50 dark:text-amber-200' },
+  { value: 'mentorship', tone: 'bg-secondary text-secondary-foreground border-secondary' },
+  { value: 'general_help', tone: 'bg-slate-500/15 text-slate-800 border-slate-500/35 dark:text-slate-200' },
+  { value: 'announcement', tone: 'bg-indigo-500/15 text-indigo-800 border-indigo-500/35 dark:text-indigo-200' },
 ];
 
 export default function Feed() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { lang, t } = useLanguage();
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -58,11 +62,11 @@ export default function Feed() {
       setPosts(data);
     } catch (e) {
       console.error(e);
-      setLoadError('Could not load posts right now.');
+      setLoadError(t('feedLoadError'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchPosts();
@@ -71,7 +75,7 @@ export default function Feed() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
-      toast.info('Please sign in to publish a post.');
+      toast.info(t('feedSignInToast'));
       navigate('/auth');
       return;
     }
@@ -85,7 +89,7 @@ export default function Feed() {
         body: body.trim(),
         location: location.trim(),
       });
-      toast.success('Post published');
+      toast.success(t('feedCreatedToast'));
       setTitle('');
       setBody('');
       setLocation('');
@@ -100,10 +104,10 @@ export default function Feed() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Delete this post?')) return;
+    if (!confirm(t('feedDeleteConfirm'))) return;
     try {
       await api.delete(`/posts/${id}/`);
-      toast.success('Deleted');
+      toast.success(t('feedDeletedToast'));
       fetchPosts();
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : 'Delete failed');
@@ -122,7 +126,9 @@ export default function Feed() {
       .join('')
       .slice(0, 2)
       .toUpperCase();
-  const catCfg = (v: string) => CATEGORIES.find((c) => c.value === v) || CATEGORIES[5];
+
+  const catCfg = (v: string) =>
+    CATEGORY_TONES.find((c) => c.value === v) || CATEGORY_TONES[5];
 
   return (
     <div className="min-h-screen bg-background">
@@ -130,64 +136,64 @@ export default function Feed() {
       <main className="container max-w-3xl py-5 sm:py-8 px-3 sm:px-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-3 sm:gap-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-display font-bold mb-1">Community Feed</h1>
-            <p className="text-muted-foreground text-sm">
-              Help requests, job posts, marriage support, contributions and announcements.
-            </p>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold mb-1">{t('feedTitle')}</h1>
+            <p className="text-muted-foreground text-sm">{t('feedSubtitle')}</p>
           </div>
           <Dialog open={createOpen} onOpenChange={setCreateOpen}>
             <DialogTrigger asChild>
               <Button className="gap-2 self-start sm:self-auto">
-                <Plus className="w-4 h-4" /> New Post
+                <Plus className="w-4 h-4" /> {t('feedNewPost')}
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle className="font-display">Create a post</DialogTitle>
-                <DialogDescription>Share help, jobs, or contributions with the community.</DialogDescription>
+                <DialogTitle className="font-display">{t('feedCreateTitle')}</DialogTitle>
+                <DialogDescription>{t('feedCreateDesc')}</DialogDescription>
               </DialogHeader>
               <form onSubmit={handleCreate} className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Category</Label>
+                  <Label>{t('feedCategory')}</Label>
                   <Select value={category} onValueChange={setCategory}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {CATEGORIES.map((c) => (
-                        <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                      {CATEGORY_TONES.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>
+                          {translateCategory(c.value, lang)}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Title</Label>
+                  <Label>{t('feedPostTitle')}</Label>
                   <Input
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     maxLength={120}
-                    placeholder="Short, clear title"
+                    placeholder={t('feedTitlePlaceholder')}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Details</Label>
+                  <Label>{t('feedDetails')}</Label>
                   <Textarea
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
                     maxLength={2000}
                     rows={5}
-                    placeholder="Describe what you need or offer..."
+                    placeholder={t('feedDetailsPlaceholder')}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Location (optional)</Label>
+                  <Label>{t('feedLocation')}</Label>
                   <Input
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder="City, Country"
+                    placeholder={t('feedLocationPlaceholder')}
                     maxLength={120}
                   />
                 </div>
                 <Button type="submit" disabled={submitting} className="w-full">
-                  {submitting ? 'Posting...' : 'Publish'}
+                  {submitting ? t('feedPublishing') : t('feedPublish')}
                 </Button>
               </form>
             </DialogContent>
@@ -196,9 +202,9 @@ export default function Feed() {
 
         <div className="flex flex-wrap gap-2 pb-2 mb-4">
           <Button size="sm" variant={filter === 'all' ? 'default' : 'outline'} onClick={() => setFilter('all')}>
-            All
+            {t('feedAll')}
           </Button>
-          {CATEGORIES.map((c) => (
+          {CATEGORY_TONES.map((c) => (
             <Button
               key={c.value}
               size="sm"
@@ -206,7 +212,7 @@ export default function Feed() {
               onClick={() => setFilter(c.value)}
               className="shrink-0"
             >
-              {c.label}
+              {translateCategory(c.value, lang)}
             </Button>
           ))}
         </div>
@@ -224,7 +230,7 @@ export default function Feed() {
         ) : filtered.length === 0 ? (
           <Card className="border-dashed border-2">
             <CardContent className="py-12 text-center text-muted-foreground">
-              No posts yet. Be the first to share something.
+              {t('feedEmpty')}
             </CardContent>
           </Card>
         ) : (
@@ -237,7 +243,7 @@ export default function Feed() {
                     <div className="flex items-start justify-between gap-3">
                       <button
                         onClick={() => navigate(`/profile/${p.author_id}`)}
-                        className="flex items-center gap-3 text-left"
+                        className="flex items-center gap-3 text-start"
                       >
                         <Avatar className="h-10 w-10">
                           <AvatarFallback className="bg-primary text-primary-foreground text-sm">
@@ -257,17 +263,22 @@ export default function Feed() {
                               />
                             )}
                             {p.author?.marital_status && (
-                              <Badge variant="secondary" className="text-xs capitalize">
-                                {p.author.marital_status}
+                              <Badge variant="secondary" className="text-xs">
+                                {translateMarital(p.author.marital_status, lang)}
                               </Badge>
                             )}
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            {formatDistanceToNow(new Date(p.created_at), { addSuffix: true })}
+                            {formatDistanceToNow(new Date(p.created_at), {
+                              addSuffix: true,
+                              locale: lang === 'ar' ? arLocale : enUS,
+                            })}
                           </p>
                         </div>
                       </button>
-                      <Badge variant="outline" className={`shrink-0 whitespace-nowrap ${cat.tone}`}>{cat.label}</Badge>
+                      <Badge variant="outline" className={`shrink-0 whitespace-nowrap ${cat.tone}`}>
+                        {translateCategory(p.category, lang)}
+                      </Badge>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-2">
@@ -293,7 +304,7 @@ export default function Feed() {
                           onClick={() => handleDelete(p.id)}
                           className="text-destructive gap-1"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />Delete
+                          <Trash2 className="w-3.5 h-3.5" />{t('deleteLabel')}
                         </Button>
                       )}
                     </div>

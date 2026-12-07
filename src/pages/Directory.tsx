@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
+import { translateGender, translateMarital } from '@/lib/i18n';
 import { api, CollegeItem, UniversityItem, UserProfile } from '@/lib/api';
 import TopNav from '@/components/TopNav';
 import { Card, CardContent } from '@/components/ui/card';
@@ -16,7 +18,8 @@ import { Search, MapPin, Building2, LayoutGrid, Layers } from 'lucide-react';
 
 export default function Directory() {
   const navigate = useNavigate();
-  const { user, loading: authLoading } = useAuth();
+  const { loading: authLoading } = useAuth();
+  const { lang, t } = useLanguage();
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [universities, setUniversities] = useState<UniversityItem[]>([]);
   const [colleges, setColleges] = useState<CollegeItem[]>([]);
@@ -63,11 +66,11 @@ export default function Directory() {
       setColleges(colData);
     } catch (e) {
       console.error(e);
-      setLoadError('Could not load members right now.');
+      setLoadError(t('dirLoadError'));
     } finally {
       setLoading(false);
     }
-  }, [universityFilter, collegeFilter, regionFilter, genderFilter, maritalFilter, stateFilter]);
+  }, [universityFilter, collegeFilter, regionFilter, genderFilter, maritalFilter, stateFilter, t]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -88,17 +91,15 @@ export default function Directory() {
       profiles.filter((p) => {
         const s = search.toLowerCase();
         const name = (p.display_name || p.username).toLowerCase();
-        const matchesSearch =
-          !s ||
+        return (
           name.includes(s) ||
-          (p.university_name || '').toLowerCase().includes(s) ||
+          (p.university_name || p.university || '').toLowerCase().includes(s) ||
           (p.college_name || '').toLowerCase().includes(s) ||
           (p.college_code || '').toLowerCase().includes(s) ||
+          (p.program || '').toLowerCase().includes(s) ||
           (p.region || '').toLowerCase().includes(s) ||
-          (p.current_location || '').toLowerCase().includes(s) ||
-          (p.organization || '').toLowerCase().includes(s) ||
-          (p.profession || '').toLowerCase().includes(s);
-        return matchesSearch;
+          (p.current_location || '').toLowerCase().includes(s)
+        );
       }),
     [profiles, search]
   );
@@ -106,19 +107,17 @@ export default function Directory() {
   const groupedByCollege = useMemo(() => {
     const groups = new Map<string, UserProfile[]>();
     filtered.forEach((p) => {
-      const uniTag = p.university_short_name || p.university_name;
-      const label =
-        p.user_type === 'ustadh'
-          ? `Teachers (Ustadh / Ustadhat)${uniTag ? ` — ${uniTag}` : ''}`
-          : p.college_name
-            ? `${p.college_code ? `${p.college_code} — ` : ''}${p.college_name}${uniTag ? ` (${uniTag})` : ''}`
-            : `Unassigned College${uniTag ? ` (${uniTag})` : ''}`;
+      const label = p.college_name
+        ? `${p.university_short_name ? `${p.university_short_name} · ` : ''}${p.college_code ? `${p.college_code} — ` : ''}${p.college_name}`
+        : p.user_type === 'ustadh'
+          ? t('ustadhAll')
+          : t('unassigned');
       const arr = groups.get(label) || [];
       arr.push(p);
       groups.set(label, arr);
     });
     return Array.from(groups.entries());
-  }, [filtered]);
+  }, [filtered, t]);
 
   const initials = (n: string) =>
     n
@@ -160,12 +159,12 @@ export default function Directory() {
                 )}
                 {p.gender && (
                   <Badge variant="outline" className="text-xs">
-                    {p.gender === 'male' ? 'Brother' : 'Sister'}
+                    {translateGender(p.gender, lang)}
                   </Badge>
                 )}
                 {p.marital_status && (
-                  <Badge variant="secondary" className="text-xs capitalize">
-                    {p.marital_status}
+                  <Badge variant="secondary" className="text-xs">
+                    {translateMarital(p.marital_status, lang)}
                   </Badge>
                 )}
               </div>
@@ -205,10 +204,8 @@ export default function Directory() {
       <main className="container max-w-6xl py-5 sm:py-8 px-3 sm:px-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 sm:mb-8">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-display font-bold mb-2">Member Directory</h1>
-            <p className="text-sm sm:text-base text-muted-foreground">
-              Browse all members across universities, regions, and colleges. Opposite-gender contact info is private and requires approval from the member&apos;s same-gender College Leader.
-            </p>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold mb-2">{t('dirTitle')}</h1>
+            <p className="text-sm sm:text-base text-muted-foreground">{t('dirSubtitle')}</p>
           </div>
           <Button
             variant={groupByCollege ? 'default' : 'outline'}
@@ -216,18 +213,18 @@ export default function Directory() {
             className="gap-2 self-start sm:self-auto"
           >
             {groupByCollege ? <LayoutGrid className="w-4 h-4" /> : <Layers className="w-4 h-4" />}
-            {groupByCollege ? 'Flat Grid' : 'Group by College'}
+            {groupByCollege ? t('dirFlatGrid') : t('dirGroupByCollege')}
           </Button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-3 mb-6">
           <div className="relative sm:col-span-2 lg:flex-1 lg:min-w-[220px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Search className="absolute left-3 rtl:left-auto rtl:right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              placeholder="Search by name, university, college, location..."
+              placeholder={t('dirSearchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="pl-9 rtl:pl-3 rtl:pr-9"
             />
           </div>
 
@@ -240,7 +237,7 @@ export default function Directory() {
           >
             <SelectTrigger className="w-full lg:w-48"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Universities</SelectItem>
+              <SelectItem value="all">{t('dirAllUniversities')}</SelectItem>
               {universities.map((u) => (
                 <SelectItem key={u.id} value={String(u.id)}>
                   {u.short_name ? `${u.short_name} — ${u.name}` : u.name}
@@ -252,41 +249,41 @@ export default function Directory() {
           <Select value={collegeFilter} onValueChange={setCollegeFilter}>
             <SelectTrigger className="w-full lg:w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Colleges</SelectItem>
+              <SelectItem value="all">{t('dirAllColleges')}</SelectItem>
               {visibleColleges.map((c) => (
                 <SelectItem key={c.id} value={String(c.id)}>
                   {c.code ? `${c.code} — ${c.name}` : c.name}
                 </SelectItem>
               ))}
-              <SelectItem value="none">Unassigned</SelectItem>
+              <SelectItem value="none">{t('unassigned')}</SelectItem>
             </SelectContent>
           </Select>
 
           <Select value={stateFilter} onValueChange={setStateFilter}>
             <SelectTrigger className="w-full lg:w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Members</SelectItem>
-              <SelectItem value="active_uni">Active Uni Students</SelectItem>
-              <SelectItem value="normal">Normal Students</SelectItem>
-              <SelectItem value="leader">Student Leaders</SelectItem>
-              <SelectItem value="alumni">Alumni Students</SelectItem>
-              <SelectItem value="ustadh">Ustadh / Ustadhat</SelectItem>
+              <SelectItem value="all">{t('dirAllMembers')}</SelectItem>
+              <SelectItem value="active_uni">{t('dirActiveUniStudents')}</SelectItem>
+              <SelectItem value="normal">{t('dirNormalStudents')}</SelectItem>
+              <SelectItem value="leader">{t('dirStudentLeaders')}</SelectItem>
+              <SelectItem value="alumni">{t('dirAlumniStudents')}</SelectItem>
+              <SelectItem value="ustadh">{t('ustadhAll')}</SelectItem>
             </SelectContent>
           </Select>
 
           <Select value={genderFilter} onValueChange={setGenderFilter}>
             <SelectTrigger className="w-full lg:w-40"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Genders</SelectItem>
-              <SelectItem value="male">Brothers (Male)</SelectItem>
-              <SelectItem value="female">Sisters (Female)</SelectItem>
+              <SelectItem value="all">{t('dirAllGenders')}</SelectItem>
+              <SelectItem value="male">{t('dirBrothersMale')}</SelectItem>
+              <SelectItem value="female">{t('dirSistersFemale')}</SelectItem>
             </SelectContent>
           </Select>
 
           <Select value={regionFilter} onValueChange={setRegionFilter}>
             <SelectTrigger className="w-full lg:w-40"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Regions</SelectItem>
+              <SelectItem value="all">{t('dirAllRegions')}</SelectItem>
               {TANZANIA_REGIONS.map((r) => (
                 <SelectItem key={r} value={r}>{r}</SelectItem>
               ))}
@@ -296,9 +293,9 @@ export default function Directory() {
           <Select value={maritalFilter} onValueChange={setMaritalFilter}>
             <SelectTrigger className="w-full lg:w-36"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Marital</SelectItem>
-              <SelectItem value="single">Single</SelectItem>
-              <SelectItem value="married">Married</SelectItem>
+              <SelectItem value="all">{t('dirAllMarital')}</SelectItem>
+              <SelectItem value="single">{t('single')}</SelectItem>
+              <SelectItem value="married">{t('married')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -316,7 +313,7 @@ export default function Directory() {
         ) : filtered.length === 0 ? (
           <Card className="border-dashed border-2">
             <CardContent className="py-12 text-center text-muted-foreground">
-              No members match these filters.
+              {t('dirNoResults')}
             </CardContent>
           </Card>
         ) : groupByCollege ? (

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import { api, CollegeItem } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { TANZANIA_REGIONS } from '@/lib/tanzaniaRegions';
 
 const profileSchema = z.object({
-  displayName: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
+  displayName: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
   university: z.string().trim().max(100).optional(),
   bio: z.string().trim().max(500).optional(),
   current_location: z.string().trim().max(120).optional(),
@@ -33,6 +34,7 @@ const profileSchema = z.object({
 export default function Settings() {
   const navigate = useNavigate();
   const { user, loading: authLoading, refreshUser } = useAuth();
+  const { t } = useLanguage();
   const [saving, setSaving] = useState(false);
   const [colleges, setColleges] = useState<CollegeItem[]>([]);
 
@@ -95,8 +97,8 @@ export default function Settings() {
         whatsapp,
       });
       if (maritalStatus !== 'single' && maritalStatus !== 'married') {
-        setErrors({ marital_status: 'Marital status is required. Please select Single or Married.' });
-        toast.error('Please select your marital status before saving.');
+        setErrors({ marital_status: t('setMaritalErr') });
+        toast.error(t('setMaritalToastErr'));
         return;
       }
       setErrors({});
@@ -112,7 +114,7 @@ export default function Settings() {
     }
 
     if (!user) {
-      toast.info('Please sign in to save profile changes.');
+      toast.info(t('feedSignInToast'));
       navigate('/auth');
       return;
     }
@@ -148,7 +150,7 @@ export default function Settings() {
 
       await api.patch('/me/', payload);
       await refreshUser();
-      toast.success('Profile updated successfully!');
+      toast.success(t('setUpdatedToast'));
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : 'Failed to update profile');
     } finally {
@@ -172,25 +174,22 @@ export default function Settings() {
     <div className="min-h-screen bg-background">
       <TopNav />
 
-      <main className="container max-w-2xl py-8 px-4">
+      <main className="container max-w-2xl py-6 sm:py-8 px-3 sm:px-4">
         <Card className="border-0 shadow-soft animate-fade-in">
           <CardHeader>
-            <CardTitle className="font-display">Profile Settings</CardTitle>
-            <CardDescription>
-              Update your profile information, college category, and marital status.
-            </CardDescription>
+            <CardTitle className="font-display">{t('setTitle')}</CardTitle>
+            <CardDescription>{t('setSectionDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
             {!user ? (
               <div className="py-6 text-center space-y-4">
-                <p className="text-muted-foreground">Sign in to edit and save your profile.</p>
-                <Button onClick={() => navigate('/auth')}>Go to Sign In</Button>
+                <p className="text-muted-foreground">{t('profSignInToView')}</p>
+                <Button onClick={() => navigate('/auth')}>{t('signIn')}</Button>
               </div>
             ) : (
               <form onSubmit={handleSave} className="space-y-6">
                 <div className="rounded-lg border bg-muted/30 p-3.5 flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm text-muted-foreground">Account Status:</span>
                     <RoleBadge
                       role={user.role}
                       gender={user.gender}
@@ -203,20 +202,19 @@ export default function Settings() {
                     )}
                     {user.student_status && (
                       <Badge variant="secondary">
-                        {user.student_status === 'active_uni' ? 'Active Uni Student' : 'Alumni Student'}
+                        {user.student_status === 'active_uni' ? t('lcActiveStudent') : t('lcAlumniStudent')}
                       </Badge>
                     )}
                   </div>
-                  <span className="text-xs text-muted-foreground">Managed by Student Leaders</span>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="displayName">Display Name</Label>
+                  <Label htmlFor="displayName">{t('setDisplayName')}</Label>
                   <Input
                     id="displayName"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Your name"
+                    placeholder={t('setDisplayName')}
                     className={errors.displayName ? 'border-destructive' : ''}
                   />
                   {errors.displayName && (
@@ -226,21 +224,25 @@ export default function Settings() {
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Gender {user.gender ? '(Locked)' : ''}</Label>
+                    <Label>
+                      {t('setGender')} {user.gender ? t('setLocked') : ''}
+                    </Label>
                     <Select
                       value={gender}
                       onValueChange={setGender}
                       disabled={!!user.gender}
                     >
-                      <SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder={t('setSelectGender')} /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="male">Male (Brother)</SelectItem>
-                        <SelectItem value="female">Female (Sister)</SelectItem>
+                        <SelectItem value="male">{t('setMaleOpt')}</SelectItem>
+                        <SelectItem value="female">{t('setFemaleOpt')}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label>Marital Status <span className="text-destructive">*</span></Label>
+                    <Label>
+                      {t('setMaritalStatus')} <span className="text-destructive">*</span>
+                    </Label>
                     <Select
                       value={maritalStatus}
                       onValueChange={(v) => {
@@ -248,10 +250,10 @@ export default function Settings() {
                         setErrors((prev) => ({ ...prev, marital_status: '' }));
                       }}
                     >
-                      <SelectTrigger><SelectValue placeholder="Select marital status (required)" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder={t('setMaritalPlaceholder')} /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="single">Single</SelectItem>
-                        <SelectItem value="married">Married</SelectItem>
+                        <SelectItem value="single">{t('single')}</SelectItem>
+                        <SelectItem value="married">{t('married')}</SelectItem>
                       </SelectContent>
                     </Select>
                     {errors.marital_status && (
@@ -263,16 +265,16 @@ export default function Settings() {
                 {user.user_type === 'student' && (
                   <div className="space-y-2">
                     <Label>
-                      College Category {!user.is_leader ? '(Locked — managed by your Leader)' : ''}
+                      {t('setCollegeCategory')} {!user.is_leader ? t('setLockedByLeader') : ''}
                     </Label>
                     <Select
                       value={collegeId}
                       onValueChange={setCollegeId}
                       disabled={!user.is_leader}
                     >
-                      <SelectTrigger><SelectValue placeholder="Select your college" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder={t('setSelectCollege')} /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="none">Unassigned</SelectItem>
+                        <SelectItem value="none">{t('unassigned')}</SelectItem>
                         {colleges.map((c) => (
                           <SelectItem key={c.id} value={String(c.id)}>
                             {c.name} {c.code ? `(${c.code})` : ''}
@@ -283,52 +285,56 @@ export default function Settings() {
                   </div>
                 )}
 
-                <div className="grid sm:grid-cols-2 gap-4">
+                <div className={user.user_type === 'student' ? 'grid sm:grid-cols-2 gap-4' : 'grid gap-4'}>
                   <div className="space-y-2">
                     <Label htmlFor="university">
-                      University {user.user_type === 'student' && !user.is_leader ? '(Locked — managed by your Leader)' : ''}
+                      {t('setUniversity')} {user.user_type === 'student' && !user.is_leader ? t('setLockedByLeader') : ''}
                     </Label>
                     <Input
                       id="university"
                       value={university}
                       onChange={(e) => setUniversity(e.target.value)}
-                      placeholder="University name"
+                      placeholder={t('setUniPlaceholder')}
                       disabled={user.user_type === 'student' && !user.is_leader}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="program">Program</Label>
-                    <Input
-                      id="program"
-                      value={program}
-                      onChange={(e) => setProgram(e.target.value)}
-                      placeholder="e.g., Software Engineering"
-                    />
-                  </div>
+                  {user.user_type === 'student' && (
+                    <div className="space-y-2">
+                      <Label htmlFor="program">{t('setProgram')}</Label>
+                      <Input
+                        id="program"
+                        value={program}
+                        onChange={(e) => setProgram(e.target.value)}
+                        placeholder={t('setProgramPlaceholder')}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="bio">Bio</Label>
+                  <Label htmlFor="bio">{t('setBio')}</Label>
                   <Textarea
                     id="bio"
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
-                    placeholder="Tell others about yourself, your interests, or your journey..."
+                    placeholder={t('setBioPlaceholder')}
                     rows={4}
                   />
-                  <p className="text-sm text-muted-foreground">{bio.length}/500 characters</p>
+                  <p className="text-sm text-muted-foreground">
+                    {t('setCharsCount', { count: bio.length })}
+                  </p>
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Region (Tanzania)</Label>
+                    <Label>{t('setRegion')}</Label>
                     <Select
                       value={region || 'none'}
                       onValueChange={(v) => setRegion(v === 'none' ? '' : v)}
                     >
-                      <SelectTrigger><SelectValue placeholder="Select Tanzania region" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder={t('setRegionPlaceholder')} /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="none">Not specified</SelectItem>
+                        <SelectItem value="none">{t('notSpecified')}</SelectItem>
                         {TANZANIA_REGIONS.map((r) => (
                           <SelectItem key={r} value={r}>{r}</SelectItem>
                         ))}
@@ -336,60 +342,58 @@ export default function Settings() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="current_location">Area / District / City</Label>
+                    <Label htmlFor="current_location">{t('setAreaLocation')}</Label>
                     <Input
                       id="current_location"
                       value={currentLocation}
                       onChange={(e) => setCurrentLocation(e.target.value)}
-                      placeholder="e.g., Iyumbu, Dodoma"
+                      placeholder={t('setAreaPlaceholder')}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="graduation_year">Graduation year</Label>
+                    <Label htmlFor="graduation_year">{t('setGradYear')}</Label>
                     <Input
                       id="graduation_year"
                       type="number"
                       value={graduationYear}
                       onChange={(e) => setGraduationYear(e.target.value)}
-                      placeholder="e.g., 2025"
+                      placeholder="2025"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="organization">Organization / Company</Label>
+                    <Label htmlFor="organization">{t('setOrg')}</Label>
                     <Input
                       id="organization"
                       value={organization}
                       onChange={(e) => setOrganization(e.target.value)}
-                      placeholder="Where do you work / study now?"
+                      placeholder={t('setOrgPlaceholder')}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="position">Position / Role</Label>
+                    <Label htmlFor="position">{t('setPosition')}</Label>
                     <Input
                       id="position"
                       value={position}
                       onChange={(e) => setPosition(e.target.value)}
-                      placeholder="e.g., Software Engineer"
+                      placeholder={t('setPositionPlaceholder')}
                     />
                   </div>
                   <div className="space-y-2 sm:col-span-2">
-                    <Label htmlFor="profession">Profession / Field</Label>
+                    <Label htmlFor="profession">{t('setProfession')}</Label>
                     <Input
                       id="profession"
                       value={profession}
                       onChange={(e) => setProfession(e.target.value)}
-                      placeholder="e.g., Medicine, Education, Engineering"
+                      placeholder={t('setProfessionPlaceholder')}
                     />
                   </div>
                 </div>
 
                 <div className="space-y-3 rounded-lg border p-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-4">
                     <div>
-                      <Label className="text-base">Show contact info on my profile</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Phone and WhatsApp will be visible to same-gender members and Ustadh.
-                      </p>
+                      <Label className="text-base">{t('setContactVisTitle')}</Label>
+                      <p className="text-sm text-muted-foreground">{t('setContactVisDesc')}</p>
                     </div>
                     <Switch checked={contactVisible} onCheckedChange={setContactVisible} />
                   </div>
@@ -397,21 +401,21 @@ export default function Settings() {
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="phone">Phone</Label>
+                    <Label htmlFor="phone">{t('setPhone')}</Label>
                     <Input
                       id="phone"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+256 700 000 000"
+                      placeholder="+255 700 000 000"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="whatsapp">WhatsApp</Label>
+                    <Label htmlFor="whatsapp">{t('setWhatsapp')}</Label>
                     <Input
                       id="whatsapp"
                       value={whatsapp}
                       onChange={(e) => setWhatsapp(e.target.value)}
-                      placeholder="+256 700 000 000"
+                      placeholder="+255 700 000 000"
                     />
                   </div>
                 </div>
@@ -419,7 +423,7 @@ export default function Settings() {
                 <div className="pt-4">
                   <Button type="submit" disabled={saving} className="gap-2">
                     <Save className="w-4 h-4" />
-                    {saving ? 'Saving...' : 'Save Changes'}
+                    {saving ? t('saving') : t('saveChanges')}
                   </Button>
                 </div>
               </form>

@@ -1,6 +1,7 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import {
   Sparkles,
   LayoutDashboard,
@@ -10,21 +11,23 @@ import {
   Settings as SettingsIcon,
   LogIn,
   LogOut,
+  Languages,
 } from 'lucide-react';
-
-const baseLinks = [
-  { to: '/dashboard', label: 'Dashboard', mobileLabel: 'Dashboard', Icon: LayoutDashboard },
-  { to: '/directory', label: 'Directory', mobileLabel: 'Directory', Icon: Compass },
-  { to: '/feed', label: 'Feed', mobileLabel: 'Feed', Icon: Newspaper },
-];
 
 export default function TopNav() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, signOut } = useAuth();
+  const { t, toggleLang } = useLanguage();
+
+  const baseLinks = [
+    { to: '/dashboard', label: t('navDashboard'), mobileLabel: t('navDashboard'), Icon: LayoutDashboard },
+    { to: '/directory', label: t('navDirectory'), mobileLabel: t('navDirectory'), Icon: Compass },
+    { to: '/feed', label: t('navFeed'), mobileLabel: t('navFeed'), Icon: Newspaper },
+  ];
 
   const links = user?.is_leader
-    ? [...baseLinks, { to: '/leader', label: 'Leader Console', mobileLabel: 'Leader', Icon: ShieldCheck }]
+    ? [...baseLinks, { to: '/leader', label: t('navLeaderConsole'), mobileLabel: t('navLeaderMobile'), Icon: ShieldCheck }]
     : baseLinks;
 
   const handleSignOut = async () => {
@@ -40,7 +43,7 @@ export default function TopNav() {
           className="flex items-center gap-2 shrink-0"
         >
           <Sparkles className="w-5 h-5 text-primary" />
-          <span className="font-display font-semibold text-sm sm:text-base">Ummah Connect</span>
+          <span className="font-display font-semibold text-sm sm:text-base">{t('brandName')}</span>
         </button>
 
         {/* Desktop navigation */}
@@ -64,9 +67,19 @@ export default function TopNav() {
 
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <Button
+            variant="outline"
+            size="sm"
+            onClick={toggleLang}
+            className="gap-1 px-2 sm:px-2.5 h-8 text-xs font-medium"
+            aria-label="Switch language"
+          >
+            <Languages className="w-3.5 h-3.5" />
+            <span>{t('switchLangLabel')}</span>
+          </Button>
+          <Button
             variant={location.pathname === '/settings' ? 'secondary' : 'ghost'}
             size="icon"
-            aria-label="Settings"
+            aria-label={t('navProfileSettings')}
             onClick={() => navigate('/settings')}
           >
             <SettingsIcon className="w-5 h-5" />
@@ -74,12 +87,12 @@ export default function TopNav() {
           {user ? (
             <Button variant="ghost" size="sm" onClick={handleSignOut} className="gap-1.5 px-2 sm:px-3">
               <LogOut className="w-4 h-4" />
-              <span className="text-xs sm:text-sm">Sign Out</span>
+              <span className="text-xs sm:text-sm">{t('signOut')}</span>
             </Button>
           ) : (
             <Button size="sm" onClick={() => navigate('/auth')} className="gap-1.5 px-2.5 sm:px-3">
               <LogIn className="w-4 h-4" />
-              <span className="text-xs sm:text-sm">Sign In</span>
+              <span className="text-xs sm:text-sm">{t('signIn')}</span>
             </Button>
           )}
         </div>

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
+import { translateGender, translateMarital } from '@/lib/i18n';
 import { api, PostItem, UserProfile } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,20 +23,21 @@ import RoleBadge from '@/components/RoleBadge';
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
+  const { lang, t } = useLanguage();
   const [memberCount, setMemberCount] = useState(0);
   const [postCount, setPostCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const fetchData = useCallback(async () => {
+  const loadData = useCallback(async () => {
     try {
-      const [usersData, postsData] = await Promise.all([
+      const [users, posts] = await Promise.all([
         api.get<UserProfile[]>('/users/'),
         api.get<PostItem[]>('/posts/'),
       ]);
-      setMemberCount(usersData.length);
-      setPostCount(postsData.length);
-    } catch (error) {
-      console.error('Error loading dashboard stats:', error);
+      setMemberCount(users.length);
+      setPostCount(posts.length);
+    } catch (err) {
+      console.error('Error loading dashboard:', err);
     } finally {
       setLoading(false);
     }
@@ -42,23 +45,20 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!authLoading) {
-      fetchData();
+      loadData();
     }
-  }, [authLoading, fetchData]);
+  }, [authLoading, loadData]);
 
-  if (loading || authLoading) {
+  if (authLoading || loading) {
     return (
       <div className="min-h-screen bg-background">
         <TopNav />
-        <div className="container max-w-6xl py-8">
-          <div className="flex items-center justify-between mb-8">
-            <Skeleton className="h-10 w-48" />
-            <Skeleton className="h-10 w-24" />
-          </div>
+        <div className="container max-w-6xl py-8 px-4 space-y-6">
+          <Skeleton className="h-12 w-64" />
           <div className="grid md:grid-cols-3 gap-6">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-32 rounded-xl" />
-            ))}
+            <Skeleton className="h-32" />
+            <Skeleton className="h-32" />
+            <Skeleton className="h-32" />
           </div>
         </div>
       </div>
@@ -69,13 +69,13 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background">
       <TopNav />
 
-      <main className="container max-w-6xl py-8 px-4">
-        <div className="mb-8 animate-fade-in">
-          <div className="flex items-center gap-3 mb-2 flex-wrap">
-            <h1 className="text-3xl font-display font-bold text-foreground">
+      <main className="container max-w-6xl py-6 sm:py-8 px-3 sm:px-4">
+        <div className="mb-8">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap mb-1">
+            <h1 className="text-2xl sm:text-3xl font-display font-bold">
               {user?.display_name
-                ? `Assalamu Alaikum, ${user.display_name.split(' ')[0]}`
-                : 'Assalamu Alaikum'}
+                ? `${t('dashGreeting')}، ${user.display_name.split(' ')[0]}`
+                : t('dashGreeting')}
             </h1>
             {user && (
               <RoleBadge
@@ -93,28 +93,22 @@ export default function Dashboard() {
               <Badge variant="outline">{user.college_code || user.college_name}</Badge>
             )}
             {user?.gender && (
-              <Badge variant="outline">
-                {user.gender === 'male' ? 'Brother' : 'Sister'}
-              </Badge>
+              <Badge variant="outline">{translateGender(user.gender, lang)}</Badge>
             )}
             {user?.marital_status && (
-              <Badge variant="secondary" className="capitalize">
-                {user.marital_status}
-              </Badge>
+              <Badge variant="secondary">{translateMarital(user.marital_status, lang)}</Badge>
             )}
           </div>
           <p className="text-muted-foreground">
-            {user
-              ? 'Welcome back to your campus Muslim community network.'
-              : 'Sign in with your leader-issued credentials to connect with your college peers and Ustadh/Ustadhat.'}
+            {user ? t('dashWelcomeSub') : t('dashGuestSub')}
           </p>
           {user && !user.marital_status && (
             <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <p className="text-sm text-amber-900 dark:text-amber-200">
-                <strong>Action required:</strong> Please complete your <strong>Marital Status</strong> in your profile settings.
+              <p className="text-sm text-amber-900 dark:text-amber-200 font-medium">
+                {t('dashMaritalPrompt')}
               </p>
               <Button size="sm" variant="outline" onClick={() => navigate('/settings')}>
-                Complete Profile
+                {t('dashCompleteProfileBtn')}
               </Button>
             </div>
           )}
@@ -128,7 +122,7 @@ export default function Dashboard() {
               </div>
               <div>
                 <p className="text-2xl font-display font-bold">{memberCount}</p>
-                <p className="text-sm text-muted-foreground">Directory Network</p>
+                <p className="text-sm text-muted-foreground">{t('dashStatDirectory')}</p>
               </div>
             </CardContent>
           </Card>
@@ -140,9 +134,15 @@ export default function Dashboard() {
               </div>
               <div>
                 <p className="text-2xl font-display font-bold">
-                  {user?.college_code || user?.college_name || (user?.user_type === 'ustadh' ? 'Ustadh' : 'Campus')}
+                  {user?.college_code ||
+                    user?.college_name ||
+                    (user?.user_type === 'ustadh'
+                      ? user.gender === 'female'
+                        ? t('ustadhFemale')
+                        : t('ustadhMale')
+                      : t('brandName'))}
                 </p>
-                <p className="text-sm text-muted-foreground">College / Division</p>
+                <p className="text-sm text-muted-foreground">{t('dashStatCollege')}</p>
               </div>
             </CardContent>
           </Card>
@@ -154,14 +154,14 @@ export default function Dashboard() {
               </div>
               <div>
                 <p className="text-2xl font-display font-bold">{postCount}</p>
-                <p className="text-sm text-muted-foreground">Community Feed Posts</p>
+                <p className="text-sm text-muted-foreground">{t('dashStatPosts')}</p>
               </div>
             </CardContent>
           </Card>
         </div>
 
         <div>
-          <h2 className="text-xl font-display font-semibold mb-4">Quick Actions</h2>
+          <h2 className="text-xl font-display font-semibold mb-4">{t('dashQuickActions')}</h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {user?.is_leader && (
               <Card
@@ -174,11 +174,11 @@ export default function Dashboard() {
                       <ShieldCheck className="w-5 h-5 text-primary" />
                     </div>
                     <div>
-                      <h3 className="font-medium">Leader Console</h3>
-                      <p className="text-sm text-muted-foreground">Add members, colleges &amp; handover</p>
+                      <h3 className="font-medium">{t('dashLeaderTitle')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('dashLeaderDesc')}</p>
                     </div>
                   </div>
-                  <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:translate-x-1 transition-transform" />
+                  <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:translate-x-1 transition-transform rtl:rotate-180" />
                 </CardContent>
               </Card>
             )}
@@ -193,11 +193,11 @@ export default function Dashboard() {
                     <Compass className="w-5 h-5 text-muted-foreground" />
                   </div>
                   <div>
-                    <h3 className="font-medium">Member Directory</h3>
-                    <p className="text-sm text-muted-foreground">Browse peers by College &amp; Alumni</p>
+                    <h3 className="font-medium">{t('dashDirTitle')}</h3>
+                    <p className="text-sm text-muted-foreground">{t('dashDirDesc')}</p>
                   </div>
                 </div>
-                <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:translate-x-1 transition-transform" />
+                <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:translate-x-1 transition-transform rtl:rotate-180" />
               </CardContent>
             </Card>
 
@@ -211,11 +211,11 @@ export default function Dashboard() {
                     <Newspaper className="w-5 h-5 text-muted-foreground" />
                   </div>
                   <div>
-                    <h3 className="font-medium">Community Feed</h3>
-                    <p className="text-sm text-muted-foreground">Jobs, support &amp; announcements</p>
+                    <h3 className="font-medium">{t('dashFeedTitle')}</h3>
+                    <p className="text-sm text-muted-foreground">{t('dashFeedDesc')}</p>
                   </div>
                 </div>
-                <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:translate-x-1 transition-transform" />
+                <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:translate-x-1 transition-transform rtl:rotate-180" />
               </CardContent>
             </Card>
 
@@ -229,11 +229,11 @@ export default function Dashboard() {
                     <Settings className="w-5 h-5 text-muted-foreground" />
                   </div>
                   <div>
-                    <h3 className="font-medium">Complete Your Profile</h3>
-                    <p className="text-sm text-muted-foreground">Update marital status, college &amp; bio</p>
+                    <h3 className="font-medium">{t('dashProfileTitle')}</h3>
+                    <p className="text-sm text-muted-foreground">{t('dashProfileDesc')}</p>
                   </div>
                 </div>
-                <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:translate-x-1 transition-transform" />
+                <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:translate-x-1 transition-transform rtl:rotate-180" />
               </CardContent>
             </Card>
           </div>
