@@ -32,7 +32,7 @@ export default function TopNav() {
 
   const handleSignOut = async () => {
     await signOut();
-    navigate('/auth');
+    navigate('/');
   };
 
   return (
