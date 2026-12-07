@@ -44,6 +44,7 @@ export interface UserProfile {
   is_university_leader: boolean;
   was_leader: boolean;
   is_former_leader: boolean;
+  must_change_password?: boolean;
   role: 'student' | 'alumni' | 'leader' | 'ustadh' | 'teacher' | 'admin' | string;
   university_id: number | null;
   university_name: string | null;
@@ -213,7 +214,7 @@ export function downloadBatchTemplate(leader?: UserProfile | null): void {
 
   const instructionsSheet = XLSX.utils.aoa_to_sheet([
     ['Column', 'Required?', 'Allowed Values / Notes'],
-    ['display_name', 'Yes', 'Full name (last name in CAPITAL CASE is set as the default password, e.g. HASSAN)'],
+    ['display_name', 'Yes', 'Full name (UPPERCASE last name padded with @ to 6 chars is the temp password, e.g. SALUM@)'],
     ['email', 'Yes', 'Unique email address'],
     ['gender', 'Yes', 'male or female (must match your leader scope)'],
     ['university', 'Optional', 'University name or short name (e.g. UDOM). Defaults to your university.'],
@@ -252,6 +253,14 @@ export async function uploadBatchFile(file: File): Promise<BatchUploadResult> {
     method: 'POST',
     body: { rows },
   });
+}
+
+export async function changeOwnPassword(newPassword: string): Promise<void> {
+  assertConfigured();
+  const { error: authErr } = await supabase.auth.updateUser({ password: newPassword });
+  throwIfError(authErr, 'Failed to update password.');
+  const { error: rpcErr } = await supabase.rpc('clear_must_change_password');
+  throwIfError(rpcErr, 'Password updated, but failed to clear first-login flag.');
 }
 
 function parseQuery(path: string): { route: string; params: URLSearchParams } {

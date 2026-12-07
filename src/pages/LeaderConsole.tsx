@@ -60,7 +60,6 @@ export default function LeaderConsole() {
   const [collegeId, setCollegeId] = useState<string>('none');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [gender, setGender] = useState<'male' | 'female'>('male');
   const [program, setProgram] = useState('');
   const [submittingMember, setSubmittingMember] = useState(false);
@@ -177,7 +176,6 @@ export default function LeaderConsole() {
       const payload: Record<string, unknown> = {
         display_name: displayName.trim(),
         email: email.trim(),
-        password,
         user_type: userType,
         gender: isGenderScoped && user?.gender ? user.gender : gender,
         program: program.trim(),
@@ -196,7 +194,6 @@ export default function LeaderConsole() {
       toast.success(res.message || 'Member added successfully!');
       setDisplayName('');
       setEmail('');
-      setPassword('');
       setProgram('');
       setAppointUniLeader(false);
       await loadData();
@@ -642,17 +639,6 @@ export default function LeaderConsole() {
 
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Temporary Password</Label>
-                      <Input
-                        type="password"
-                        minLength={2}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Min 2 characters (e.g. LASTNAME)"
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
                       <Label>Gender {isGenderScoped ? '(Scoped)' : ''}</Label>
                       <Select
                         value={gender}
@@ -666,16 +652,19 @@ export default function LeaderConsole() {
                         </SelectContent>
                       </Select>
                     </div>
+                    <div className="space-y-2">
+                      <Label>Program / Specialization (optional)</Label>
+                      <Input
+                        value={program}
+                        onChange={(e) => setProgram(e.target.value)}
+                        placeholder="e.g., BSc Software Engineering"
+                      />
+                    </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label>Program / Specialization (optional)</Label>
-                    <Input
-                      value={program}
-                      onChange={(e) => setProgram(e.target.value)}
-                      placeholder="e.g., BSc Software Engineering"
-                    />
-                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    The temporary password is automatically set to the <strong>UPPERCASE</strong> of the member&apos;s last name, padded with <code>@</code> if under 6 characters (e.g. <code>Ali Hassan</code> → <code>HASSAN</code>, <code>Salum</code> → <code>SALUM@</code>). They will be forced to change it on first login.
+                  </p>
 
                   <Button type="submit" disabled={submittingMember} className="gap-2">
                     <UserPlus className="w-4 h-4" />
