@@ -259,8 +259,25 @@ export async function changeOwnPassword(newPassword: string): Promise<void> {
   assertConfigured();
   const { error: authErr } = await supabase.auth.updateUser({ password: newPassword });
   throwIfError(authErr, 'Failed to update password.');
-  const { error: rpcErr } = await supabase.rpc('clear_must_change_password');
-  throwIfError(rpcErr, 'Password updated, but failed to clear first-login flag.');
+  await supabase.rpc('clear_must_change_password').then(() => undefined, () => undefined);
+}
+
+export async function requestPasswordReset(identifier: string): Promise<void> {
+  assertConfigured();
+  let email = identifier.trim();
+  if (!email.includes('@')) {
+    const { data: resolvedEmail, error: resolveErr } = await supabase.rpc('resolve_login_email', {
+      p_identifier: email,
+    });
+    if (resolveErr || !resolvedEmail) {
+      // Do not leak whether a username exists; resolve silently if missing
+      return;
+    }
+    email = resolvedEmail;
+  }
+  const redirectTo = `${window.location.origin}/reset-password`;
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  throwIfError(error, 'Could not send password reset email.');
 }
 
 function parseQuery(path: string): { route: string; params: URLSearchParams } {

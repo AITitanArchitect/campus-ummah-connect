@@ -5,6 +5,8 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 interface AuthContextType {
   user: UserProfile | null;
   loading: boolean;
+  isRecovery: boolean;
+  clearRecovery: () => void;
   refreshUser: () => Promise<void>;
   signIn: (identifier: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
@@ -15,6 +17,11 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isRecovery, setIsRecovery] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.location.hash.includes('type=recovery')
+  );
+
+  const clearRecovery = useCallback(() => setIsRecovery(false), []);
 
   const refreshUser = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -45,7 +52,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsRecovery(true);
+      }
       if (!session) {
         setUser(null);
         setLoading(false);
@@ -104,7 +114,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, refreshUser, signIn, signOut }}>
+    <AuthContext.Provider
+      value={{ user, loading, isRecovery, clearRecovery, refreshUser, signIn, signOut }}
+    >
       {children}
     </AuthContext.Provider>
   );

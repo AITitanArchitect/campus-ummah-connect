@@ -8,6 +8,7 @@ import { LanguageProvider } from "@/hooks/useLanguage";
 import ForcePasswordChangeModal from "@/components/ForcePasswordChangeModal";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Auth from "./pages/Auth";
+import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/Dashboard";
 import Settings from "./pages/Settings";
 import Directory from "./pages/Directory";
@@ -31,6 +32,7 @@ const App = () => (
               <Route path="/" element={<Auth />} />
               <Route path="/auth" element={<Navigate to="/" replace />} />
               <Route path="/index" element={<Navigate to="/" replace />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/directory" element={<ProtectedRoute><Directory /></ProtectedRoute>} />
               <Route path="/feed" element={<ProtectedRoute><Feed /></ProtectedRoute>} />

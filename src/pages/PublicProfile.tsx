@@ -39,6 +39,7 @@ export default function PublicProfile() {
 
   const [requestOpen, setRequestOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState('');
   const [submittingReq, setSubmittingReq] = useState(false);
 
   const fetchProfile = useCallback(async () => {
@@ -61,9 +62,10 @@ export default function PublicProfile() {
     e.preventDefault();
     if (!profile) return;
     if (reason.trim().length < 5) {
-      toast.error(t('profReqMinErr'));
+      setReasonError(t('profReqMinErr'));
       return;
     }
+    setReasonError('');
     setSubmittingReq(true);
     try {
       await api.post('/contact-requests/', {
@@ -85,7 +87,7 @@ export default function PublicProfile() {
     return (
       <div className="min-h-screen bg-background">
         <TopNav />
-        <div className="container max-w-3xl py-8">
+        <div className="container max-w-3xl py-8 px-4">
           <Skeleton className="h-64 rounded-xl" />
         </div>
       </div>
@@ -96,19 +98,26 @@ export default function PublicProfile() {
     return (
       <div className="min-h-screen bg-background">
         <TopNav />
-        <div className="container max-w-3xl py-8">{errorMsg || t('profNotFound')}</div>
+        <div className="container max-w-3xl py-8 px-4">{errorMsg || t('profNotFound')}</div>
       </div>
     );
   }
 
   const displayName = profile.display_name || profile.username;
-  const initials = displayName
+  const initials = (displayName || 'U')
     .split(' ')
+    .filter(Boolean)
     .map((x) => x[0])
     .join('')
     .slice(0, 2)
     .toUpperCase();
 
+  const isTeacher = profile.user_type === 'ustadh';
+  const roleImpliesGender =
+    profile.role === 'leader' ||
+    profile.role === 'ustadh' ||
+    profile.role === 'ostadh' ||
+    profile.role === 'teacher';
   const isOppositeGender =
     !!user && !!user.gender && !!profile.gender && user.gender !== profile.gender;
   const hasVisibleContact = !!(profile.phone_number || profile.whatsapp || profile.email);
@@ -116,15 +125,25 @@ export default function PublicProfile() {
   return (
     <div className="min-h-screen bg-background">
       <TopNav />
-      <main className="container max-w-3xl py-8 px-4 space-y-6">
-        <Card className="border-0 shadow-soft">
+      <main className="container max-w-3xl py-6 sm:py-8 px-3 sm:px-4 space-y-6">
+        <Card
+          className={`border shadow-soft ${
+            isTeacher ? 'border-amber-500/35 bg-amber-500/[0.02]' : 'border-border/60'
+          }`}
+        >
           <CardContent className="p-6 flex flex-col sm:flex-row gap-6">
-            <Avatar className="h-24 w-24 mx-auto sm:mx-0">
-              <AvatarFallback className="bg-primary text-primary-foreground text-2xl">
+            <Avatar className="h-24 w-24 mx-auto sm:mx-0 shrink-0 border border-border/60">
+              <AvatarFallback
+                className={
+                  isTeacher
+                    ? 'bg-amber-500/20 text-amber-900 dark:text-amber-200 text-2xl font-semibold'
+                    : 'bg-primary text-primary-foreground text-2xl font-semibold'
+                }
+              >
                 {initials}
               </AvatarFallback>
             </Avatar>
-            <div className="flex-1 space-y-2 text-center sm:text-start">
+            <div className="flex-1 space-y-2 text-center sm:text-start min-w-0">
               <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
                 <h1 className="text-2xl font-display font-bold">{displayName}</h1>
                 <RoleBadge
@@ -142,30 +161,32 @@ export default function PublicProfile() {
                     {profile.college_code ? `${profile.college_code} — ${profile.college_name}` : profile.college_name}
                   </Badge>
                 )}
-                {profile.gender && (
+                {profile.gender && !roleImpliesGender && (
                   <Badge variant="outline">{translateGender(profile.gender, lang)}</Badge>
                 )}
                 {profile.marital_status && (
                   <Badge variant="secondary">{translateMarital(profile.marital_status, lang)}</Badge>
                 )}
               </div>
-              {profile.bio && <p className="text-muted-foreground">{profile.bio}</p>}
-              <div className="text-sm text-muted-foreground space-y-1 pt-2">
-                {(profile.position || profile.organization) && (
+              {profile.bio && <p className="text-muted-foreground leading-relaxed">{profile.bio}</p>}
+              <div className="text-sm text-muted-foreground space-y-1.5 pt-2">
+                {(profile.position || profile.organization || profile.workplace) && (
                   <p className="flex items-center gap-2 justify-center sm:justify-start">
-                    <Building2 className="w-4 h-4" />
-                    {[profile.position, profile.organization].filter(Boolean).join(' @ ')}
+                    <Building2 className="w-4 h-4 shrink-0" />
+                    {[profile.position, profile.organization || profile.workplace]
+                      .filter(Boolean)
+                      .join(' @ ')}
                   </p>
                 )}
                 {(profile.region || profile.current_location) && (
                   <p className="flex items-center gap-2 justify-center sm:justify-start">
-                    <MapPin className="w-4 h-4" />
+                    <MapPin className="w-4 h-4 shrink-0" />
                     {[profile.region, profile.current_location].filter(Boolean).join(' · ')}
                   </p>
                 )}
                 {profile.university_name && (
                   <p className="flex items-center gap-2 justify-center sm:justify-start">
-                    <GraduationCap className="w-4 h-4" />
+                    <GraduationCap className="w-4 h-4 shrink-0" />
                     {profile.university_name}
                     {profile.program ? ` · ${profile.program}` : ''}
                     {profile.graduation_year ? ` · ${profile.graduation_year}` : ''}
@@ -183,17 +204,19 @@ export default function PublicProfile() {
                   {profile.email && (
                     <a
                       href={`mailto:${profile.email}`}
-                      className="inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded-md border hover:bg-muted"
+                      className="inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded-lg border border-border/70 bg-background hover:bg-muted transition-colors"
                     >
-                      <Mail className="w-4 h-4" />{profile.email}
+                      <Mail className="w-4 h-4 text-primary" />
+                      {profile.email}
                     </a>
                   )}
                   {profile.phone_number && (
                     <a
                       href={`tel:${profile.phone_number}`}
-                      className="inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded-md border hover:bg-muted"
+                      className="inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded-lg border border-border/70 bg-background hover:bg-muted transition-colors"
                     >
-                      <Phone className="w-4 h-4" />{profile.phone_number}
+                      <Phone className="w-4 h-4 text-primary" />
+                      {profile.phone_number}
                     </a>
                   )}
                   {profile.whatsapp && (
@@ -201,18 +224,19 @@ export default function PublicProfile() {
                       href={`https://wa.me/${profile.whatsapp.replace(/\D/g, '')}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded-md border hover:bg-muted"
+                      className="inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded-lg border border-border/70 bg-background hover:bg-muted transition-colors"
                     >
-                      <MessageSquare className="w-4 h-4" />{t('profWhatsapp')}
+                      <MessageSquare className="w-4 h-4 text-primary" />
+                      {t('profWhatsapp')}
                     </a>
                   )}
                 </div>
               ) : isOppositeGender ? (
                 <div className="pt-3 flex flex-col sm:items-start items-center gap-2">
                   {profile.contact_request_status === 'pending' ? (
-                    <Badge variant="secondary" className="gap-1.5 py-1 px-3">
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      {t('profPendingReq')}
+                    <Badge variant="secondary" className="gap-1.5 py-1.5 px-3 whitespace-normal text-start h-auto">
+                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('profPendingReq')}</span>
                     </Badge>
                   ) : (
                     <>
@@ -220,7 +244,10 @@ export default function PublicProfile() {
                         size="sm"
                         variant="outline"
                         className="gap-2"
-                        onClick={() => setRequestOpen(true)}
+                        onClick={() => {
+                          setReasonError('');
+                          setRequestOpen(true);
+                        }}
                       >
                         <Lock className="w-3.5 h-3.5" />
                         {profile.contact_request_status === 'rejected'
@@ -235,7 +262,7 @@ export default function PublicProfile() {
                 </div>
               ) : !user ? (
                 <div className="pt-3">
-                  <Button size="sm" variant="outline" onClick={() => navigate('/auth')}>
+                  <Button size="sm" variant="outline" onClick={() => navigate('/')}>
                     {t('profSignInToView')}
                   </Button>
                 </div>
@@ -255,11 +282,11 @@ export default function PublicProfile() {
           ) : (
             <div className="space-y-3">
               {profile.posts.map((p) => (
-                <Card key={p.id} className="border-0 shadow-soft">
+                <Card key={p.id} className="border border-border/60 shadow-soft">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-base font-display">{p.title}</CardTitle>
                   </CardHeader>
-                  <CardContent className="text-sm text-foreground/90 whitespace-pre-wrap">
+                  <CardContent className="text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
                     {p.body}
                   </CardContent>
                 </Card>
@@ -289,11 +316,19 @@ export default function PublicProfile() {
               <Textarea
                 id="contact-reason"
                 value={reason}
-                onChange={(e) => setReason(e.target.value)}
+                onChange={(e) => {
+                  setReason(e.target.value);
+                  if (reasonError) setReasonError('');
+                }}
                 rows={3}
+                maxLength={400}
                 placeholder={t('profReasonPlaceholder')}
-                required
+                className={reasonError ? 'border-destructive' : ''}
               />
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>{reason.length}/400</span>
+                {reasonError && <span className="text-destructive">{reasonError}</span>}
+              </div>
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setRequestOpen(false)}>

@@ -1,9 +1,19 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
+import RoleBadge from '@/components/RoleBadge';
+import logoImg from '@/assets/logo.png';
 import {
-  Sparkles,
   LayoutDashboard,
   Compass,
   Newspaper,
@@ -12,6 +22,8 @@ import {
   LogIn,
   LogOut,
   Languages,
+  User as UserIcon,
+  ChevronDown,
 } from 'lucide-react';
 
 export default function TopNav() {
@@ -35,28 +47,54 @@ export default function TopNav() {
     navigate('/');
   };
 
+  const displayName = user?.display_name || user?.username || '';
+  const firstName = displayName.split(' ')[0] || displayName;
+  const initials = (displayName || 'U')
+    .split(' ')
+    .filter(Boolean)
+    .map((x) => x[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  const orgTag = user?.college_code || user?.university_short_name || '';
+
   return (
-    <header className="border-b bg-card/80 backdrop-blur-sm sticky top-0 z-50">
+    <header className="border-b border-border/70 bg-card/90 backdrop-blur-md sticky top-0 z-50 shadow-sm">
       <div className="container max-w-6xl flex items-center justify-between h-14 sm:h-16 px-3 sm:px-4 gap-2 sm:gap-4">
         <button
-          onClick={() => navigate('/dashboard')}
-          className="flex items-center gap-2 shrink-0"
+          onClick={() => navigate(user ? '/dashboard' : '/')}
+          className="flex items-center gap-2.5 shrink-0 group text-start"
         >
-          <Sparkles className="w-5 h-5 text-primary" />
-          <span className="font-display font-semibold text-sm sm:text-base">{t('brandName')}</span>
+          <img
+            src={logoImg}
+            alt={t('brandName')}
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-contain shrink-0 transition-transform group-hover:scale-105"
+          />
+          <div className="leading-tight">
+            <span className="font-display font-bold text-sm sm:text-base block text-foreground">
+              {t('brandName')}
+            </span>
+            <span className="hidden lg:block text-[11px] text-muted-foreground">
+              {t('brandSubtitle')}
+            </span>
+          </div>
         </button>
 
         {/* Desktop navigation */}
-        <nav className="hidden md:flex items-center gap-1">
+        <nav className="hidden md:flex items-center gap-1 bg-muted/50 p-1 rounded-xl border border-border/50">
           {links.map(({ to, label, Icon }) => {
             const active = location.pathname === to || location.pathname.startsWith(to + '/');
             return (
               <Button
                 key={to}
-                variant={active ? 'secondary' : 'ghost'}
+                variant="ghost"
                 size="sm"
                 onClick={() => navigate(to)}
-                className="gap-1.5 shrink-0 px-3"
+                className={`gap-1.5 shrink-0 px-3.5 h-8 rounded-lg transition-all ${
+                  active
+                    ? 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/95 hover:text-primary-foreground font-medium'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-background/70'
+                }`}
               >
                 <Icon className="w-4 h-4" />
                 <span>{label}</span>
@@ -65,32 +103,96 @@ export default function TopNav() {
           })}
         </nav>
 
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <Button
             variant="outline"
             size="sm"
             onClick={toggleLang}
-            className="gap-1 px-2 sm:px-2.5 h-8 text-xs font-medium"
+            className="gap-1.5 px-2.5 h-8 sm:h-9 text-xs font-medium border-border/70 bg-background/60"
             aria-label="Switch language"
           >
-            <Languages className="w-3.5 h-3.5" />
+            <Languages className="w-3.5 h-3.5 text-primary" />
             <span>{t('switchLangLabel')}</span>
           </Button>
-          <Button
-            variant={location.pathname === '/settings' ? 'secondary' : 'ghost'}
-            size="icon"
-            aria-label={t('navProfileSettings')}
-            onClick={() => navigate('/settings')}
-          >
-            <SettingsIcon className="w-5 h-5" />
-          </Button>
+
           {user ? (
-            <Button variant="ghost" size="sm" onClick={handleSignOut} className="gap-1.5 px-2 sm:px-3">
-              <LogOut className="w-4 h-4" />
-              <span className="text-xs sm:text-sm">{t('signOut')}</span>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="flex items-center gap-2 rounded-full sm:rounded-xl border border-border/70 bg-background/70 hover:bg-muted/70 p-1 sm:ps-1.5 sm:pe-2.5 sm:py-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={t('navProfileSettings')}
+                >
+                  <Avatar className="h-7 w-7 sm:h-8 sm:w-8 border border-primary/20">
+                    <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="hidden sm:flex flex-col items-start leading-none text-start max-w-[130px]">
+                    <span className="text-xs font-semibold text-foreground truncate w-full">
+                      {firstName}
+                    </span>
+                    {orgTag && (
+                      <span className="text-[10px] text-muted-foreground truncate w-full mt-0.5">
+                        {orgTag}
+                      </span>
+                    )}
+                  </div>
+                  <ChevronDown className="w-3.5 h-3.5 text-muted-foreground hidden sm:block shrink-0" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64 p-2">
+                <DropdownMenuLabel className="font-normal space-y-1.5 pb-2">
+                  <p className="text-sm font-semibold leading-none truncate">{displayName}</p>
+                  {user.email && (
+                    <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                  )}
+                  <div className="pt-1 flex flex-wrap gap-1">
+                    <RoleBadge
+                      role={user.role}
+                      gender={user.gender}
+                      isUniversityLeader={user.is_university_leader}
+                      canManageInstitutions={user.can_manage_institutions}
+                      isFormerLeader={user.is_former_leader}
+                    />
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => navigate(`/profile/${user.id}`)}
+                  className="gap-2 cursor-pointer"
+                >
+                  <UserIcon className="w-4 h-4 text-muted-foreground" />
+                  <span>{t('navViewMyProfile')}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => navigate('/settings')}
+                  className="gap-2 cursor-pointer"
+                >
+                  <SettingsIcon className="w-4 h-4 text-muted-foreground" />
+                  <span>{t('navProfileSettings')}</span>
+                </DropdownMenuItem>
+                {user.is_leader && (
+                  <DropdownMenuItem
+                    onClick={() => navigate('/leader')}
+                    className="gap-2 cursor-pointer"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-primary" />
+                    <span>{t('navLeaderConsole')}</span>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={handleSignOut}
+                  className="gap-2 cursor-pointer text-destructive focus:text-destructive"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>{t('signOut')}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : (
-            <Button size="sm" onClick={() => navigate('/auth')} className="gap-1.5 px-2.5 sm:px-3">
+            <Button size="sm" onClick={() => navigate('/')} className="gap-1.5 px-3 h-8 sm:h-9">
               <LogIn className="w-4 h-4" />
               <span className="text-xs sm:text-sm">{t('signIn')}</span>
             </Button>
@@ -98,20 +200,22 @@ export default function TopNav() {
         </div>
       </div>
 
-      {/* Mobile top bar navigation row (always visible, no hamburger) */}
-      <nav className="md:hidden border-t bg-card/60 px-2 py-1.5 flex flex-wrap items-center justify-around gap-1">
+      {/* Mobile top bar navigation row (always visible, no hamburger — SRD FR7) */}
+      <nav className="md:hidden border-t border-border/60 bg-card/70 px-2 py-1.5 flex flex-wrap items-center justify-around gap-1">
         {links.map(({ to, mobileLabel, Icon }) => {
           const active = location.pathname === to || location.pathname.startsWith(to + '/');
           return (
             <Button
               key={to}
-              variant={active ? 'secondary' : 'ghost'}
+              variant={active ? 'default' : 'ghost'}
               size="sm"
               onClick={() => navigate(to)}
-              className="gap-1.5 px-2.5 h-8 text-xs flex-1 min-w-[72px]"
+              className={`gap-1.5 px-2.5 h-8 text-xs flex-1 min-w-[70px] rounded-lg ${
+                active ? 'shadow-sm' : 'text-muted-foreground'
+              }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span>{mobileLabel}</span>
+              <span className="truncate">{mobileLabel}</span>
             </Button>
           );
         })}
