@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
-import { api, changeOwnPassword, CollegeItem } from '@/lib/api';
+import { api, changeOwnPassword, CollegeItem, hasHtmlTags } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,17 +20,28 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { TANZANIA_REGIONS } from '@/lib/tanzaniaRegions';
 
 const phoneRegex = /^[+\d][\d\s\-()]{6,24}$/;
+const noHtml = (v?: string) => !v || !hasHtmlTags(v);
 
 const profileSchema = z.object({
-  displayName: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
-  university: z.string().trim().max(100).optional(),
-  program: z.string().trim().max(120).optional(),
-  bio: z.string().trim().max(500, 'Bio must be 500 characters or fewer').optional(),
-  current_location: z.string().trim().max(120).optional(),
-  organization: z.string().trim().max(120).optional(),
-  workplace: z.string().trim().max(120).optional(),
-  position: z.string().trim().max(120).optional(),
-  profession: z.string().trim().max(120).optional(),
+  displayName: z
+    .string()
+    .trim()
+    .min(2, 'Name must be at least 2 characters')
+    .max(100)
+    .refine(noHtml, 'HTML tags are not allowed'),
+  university: z.string().trim().max(100).refine(noHtml, 'HTML tags are not allowed').optional(),
+  program: z.string().trim().max(120).refine(noHtml, 'HTML tags are not allowed').optional(),
+  bio: z
+    .string()
+    .trim()
+    .max(500, 'Bio must be 500 characters or fewer')
+    .refine(noHtml, 'HTML tags are not allowed')
+    .optional(),
+  current_location: z.string().trim().max(120).refine(noHtml, 'HTML tags are not allowed').optional(),
+  organization: z.string().trim().max(120).refine(noHtml, 'HTML tags are not allowed').optional(),
+  workplace: z.string().trim().max(120).refine(noHtml, 'HTML tags are not allowed').optional(),
+  position: z.string().trim().max(120).refine(noHtml, 'HTML tags are not allowed').optional(),
+  profession: z.string().trim().max(120).refine(noHtml, 'HTML tags are not allowed').optional(),
   graduationYear: z
     .string()
     .trim()

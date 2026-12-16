@@ -2,12 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
-import { translateGender, translateMarital } from '@/lib/i18n';
 import { api, PostItem, UserProfile } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
 import {
   Users,
   Building2,
@@ -18,7 +16,6 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import TopNav from '@/components/TopNav';
-import RoleBadge from '@/components/RoleBadge';
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -66,11 +63,6 @@ export default function Dashboard() {
   }
 
   const comma = lang === 'ar' ? '، ' : ', ';
-  const roleImpliesGender =
-    user?.role === 'leader' ||
-    user?.role === 'ustadh' ||
-    user?.role === 'ostadh' ||
-    user?.role === 'teacher';
 
   return (
     <div className="min-h-screen bg-background">
@@ -78,41 +70,12 @@ export default function Dashboard() {
 
       <main className="container max-w-6xl py-6 sm:py-8 px-3 sm:px-4">
         <div className="mb-8">
-          <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap mb-1.5">
-            <h1 className="text-2xl sm:text-3xl font-display font-bold">
-              {user?.display_name
-                ? `${t('dashGreeting')}${comma}${user.display_name.split(' ')[0]}`
-                : t('dashGreeting')}
-            </h1>
-            {user && (
-              <RoleBadge
-                role={user.role}
-                gender={user.gender}
-                isUniversityLeader={user.is_university_leader}
-                canManageInstitutions={user.can_manage_institutions}
-                isFormerLeader={user.is_former_leader}
-              />
-            )}
-            {user?.university_name && (
-              <Badge variant="outline" className="bg-card">
-                {user.university_short_name || user.university_name}
-              </Badge>
-            )}
-            {user?.college_name && (
-              <Badge variant="outline" className="bg-card">
-                {user.college_code || user.college_name}
-              </Badge>
-            )}
-            {user?.gender && !roleImpliesGender && (
-              <Badge variant="outline" className="bg-card">
-                {translateGender(user.gender, lang)}
-              </Badge>
-            )}
-            {user?.marital_status && (
-              <Badge variant="secondary">{translateMarital(user.marital_status, lang)}</Badge>
-            )}
-          </div>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold mb-1.5">
+            {user?.display_name
+              ? `${t('dashGreeting')}${comma}${user.display_name.split(' ')[0]}`
+              : t('dashGreeting')}
+          </h1>
+          <p className="text-sm sm:text-base text-muted-foreground">
             {user ? t('dashWelcomeSub') : t('dashGuestSub')}
           </p>
           {user && !user.marital_status && (

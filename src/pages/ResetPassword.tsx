@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Languages, LockKeyhole, ArrowLeft } from 'lucide-react';
+import { LockKeyhole, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import logoImg from '@/assets/logo.png';
@@ -15,7 +15,7 @@ import logoImg from '@/assets/logo.png';
 export default function ResetPassword() {
   const navigate = useNavigate();
   const { user, loading, isRecovery, clearRecovery, refreshUser } = useAuth();
-  const { t, toggleLang } = useLanguage();
+  const { lang, setLang, t } = useLanguage();
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -71,19 +71,43 @@ export default function ResetPassword() {
 
   return (
     <div className="min-h-screen flex flex-col justify-between p-6 bg-background">
-      <div className="container max-w-md flex items-center justify-between">
+      <div dir="ltr" className="container max-w-md flex items-center justify-between">
         <button
           type="button"
           onClick={() => navigate('/')}
           className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+          <ArrowLeft className="w-4 h-4" />
           <span>{t('authBackToSignIn')}</span>
         </button>
-        <Button variant="outline" size="sm" onClick={toggleLang} className="gap-1.5 text-xs">
-          <Languages className="w-3.5 h-3.5" />
-          <span>{t('switchLangLabel')}</span>
-        </Button>
+        <div
+          role="group"
+          aria-label="Language switcher"
+          className="inline-flex items-center rounded-xl border border-border/70 bg-muted/50 p-0.5 h-8"
+        >
+          <button
+            type="button"
+            onClick={() => setLang('en')}
+            className={`px-2.5 h-full rounded-[9px] text-xs font-semibold transition-all ${
+              lang === 'en'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            onClick={() => setLang('ar')}
+            className={`px-2.5 h-full rounded-[9px] text-xs font-arabic font-semibold transition-all ${
+              lang === 'ar'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            عربي
+          </button>
+        </div>
       </div>
 
       <div className="w-full max-w-md mx-auto my-auto space-y-6">

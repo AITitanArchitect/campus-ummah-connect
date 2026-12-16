@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { BookOpen, Users, ShieldCheck, Languages, ArrowLeft, MailCheck } from 'lucide-react';
+import { BookOpen, Users, ShieldCheck, ArrowLeft, MailCheck } from 'lucide-react';
 import { z } from 'zod';
 import logoImg from '@/assets/logo.png';
 
@@ -24,7 +24,7 @@ const resetSchema = z.object({
 export default function Auth() {
   const navigate = useNavigate();
   const { user, signIn, loading, isRecovery } = useAuth();
-  const { t, toggleLang } = useLanguage();
+  const { lang, setLang, t } = useLanguage();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [mode, setMode] = useState<'login' | 'forgot'>('login');
@@ -164,11 +164,35 @@ export default function Auth() {
       </div>
 
       <div className="flex-1 flex flex-col justify-between p-6 lg:p-12 bg-background">
-        <div className="flex justify-end">
-          <Button variant="outline" size="sm" onClick={toggleLang} className="gap-1.5 text-xs">
-            <Languages className="w-3.5 h-3.5 text-primary" />
-            <span>{t('switchLangLabel')}</span>
-          </Button>
+        <div dir="ltr" className="flex justify-end">
+          <div
+            role="group"
+            aria-label="Language switcher"
+            className="inline-flex items-center rounded-xl border border-border/70 bg-muted/50 p-0.5 h-8"
+          >
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              className={`px-2.5 h-full rounded-[9px] text-xs font-semibold transition-all ${
+                lang === 'en'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('ar')}
+              className={`px-2.5 h-full rounded-[9px] text-xs font-arabic font-semibold transition-all ${
+                lang === 'ar'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              عربي
+            </button>
+          </div>
         </div>
 
         <div className="w-full max-w-md mx-auto space-y-6 my-auto">

@@ -137,6 +137,56 @@ function throwIfError(err: { message?: string } | null, fallback = 'Request fail
   }
 }
 
+export function stripHtmlTags(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/<[^>]*>/g, '').trim();
+}
+
+export function hasHtmlTags(value: string): boolean {
+  return /<[^>]*>/.test(value);
+}
+
+function humanizeUsername(username?: string | null): string {
+  if (!username) return '';
+  return stripHtmlTags(username)
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+function sanitizeProfile<T extends UserProfile | null>(profile: T): T {
+  if (!profile || typeof profile !== 'object') return profile;
+  const cleanName = stripHtmlTags(profile.display_name);
+  return {
+    ...profile,
+    display_name: cleanName || humanizeUsername(profile.username) || profile.username,
+    bio: stripHtmlTags(profile.bio),
+    program: profile.program ? stripHtmlTags(profile.program) : profile.program,
+    university: profile.university ? stripHtmlTags(profile.university) : profile.university,
+    workplace: profile.workplace ? stripHtmlTags(profile.workplace) : profile.workplace,
+    current_location: stripHtmlTags(profile.current_location),
+    organization: stripHtmlTags(profile.organization),
+    position: stripHtmlTags(profile.position),
+    profession: stripHtmlTags(profile.profession),
+  };
+}
+
+function sanitizePost(post: PostItem): PostItem {
+  return {
+    ...post,
+    title: stripHtmlTags(post.title),
+    body: stripHtmlTags(post.body),
+    location: stripHtmlTags(post.location),
+    author: post.author
+      ? {
+          ...post.author,
+          display_name: stripHtmlTags(post.author.display_name) || 'Member',
+        }
+      : post.author,
+  };
+}
+
 async function getAuthHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
   assertConfigured();
   const {
@@ -294,7 +344,7 @@ export const api = {
     if (route === '/me/') {
       const { data, error } = await supabase.rpc('get_my_profile');
       throwIfError(error);
-      return data as T;
+      return sanitizeProfile(data as UserProfile | null) as T;
     }
 
     if (route === '/universities/') {
@@ -321,7 +371,8 @@ export const api = {
         p_filters: filters,
       });
       throwIfError(error);
-      return (data || []) as T;
+      const list = Array.isArray(data) ? data.map((u) => sanitizeProfile(u as UserProfile)) : [];
+      return list as T;
     }
 
     if (route.startsWith('/users/')) {
@@ -330,6 +381,13 @@ export const api = {
         p_user_id: userId,
       });
       throwIfError(error);
+      if (data && typeof data === 'object') {
+        const cleaned = sanitizeProfile(data as UserProfile) as UserProfile & { posts?: PostItem[] };
+        if (Array.isArray(cleaned.posts)) {
+          cleaned.posts = cleaned.posts.map(sanitizePost);
+        }
+        return cleaned as T;
+      }
       return data as T;
     }
 
@@ -339,7 +397,8 @@ export const api = {
         p_category: category,
       });
       throwIfError(error);
-      return (data || []) as T;
+      const list = Array.isArray(data) ? data.map((p) => sanitizePost(p as PostItem)) : [];
+      return list as T;
     }
 
     if (route === '/contact-requests/') {

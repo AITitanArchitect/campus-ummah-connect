@@ -1,6 +1,7 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
+import { translateGender, translateMarital } from '@/lib/i18n';
 import RoleBadge from '@/components/RoleBadge';
 import logoImg from '@/assets/logo.png';
 import {
@@ -21,7 +23,6 @@ import {
   Settings as SettingsIcon,
   LogIn,
   LogOut,
-  Languages,
   User as UserIcon,
   ChevronDown,
 } from 'lucide-react';
@@ -30,7 +31,7 @@ export default function TopNav() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, signOut } = useAuth();
-  const { t, toggleLang } = useLanguage();
+  const { lang, isRtl, setLang, t } = useLanguage();
 
   const baseLinks = [
     { to: '/dashboard', label: t('navDashboard'), mobileLabel: t('navDashboard'), Icon: LayoutDashboard },
@@ -57,20 +58,28 @@ export default function TopNav() {
     .slice(0, 2)
     .toUpperCase();
   const orgTag = user?.college_code || user?.university_short_name || '';
+  const roleImpliesGender =
+    user?.role === 'leader' ||
+    user?.role === 'ustadh' ||
+    user?.role === 'ostadh' ||
+    user?.role === 'teacher';
 
   return (
-    <header className="border-b border-border/70 bg-card/90 backdrop-blur-md sticky top-0 z-50 shadow-sm">
+    <header
+      dir="ltr"
+      className="border-b border-border/70 bg-card/90 backdrop-blur-md sticky top-0 z-50 shadow-sm"
+    >
       <div className="container max-w-6xl flex items-center justify-between h-14 sm:h-16 px-3 sm:px-4 gap-2 sm:gap-4">
         <button
           onClick={() => navigate(user ? '/dashboard' : '/')}
-          className="flex items-center gap-2.5 shrink-0 group text-start"
+          className="flex items-center gap-2.5 shrink-0 group text-left"
         >
           <img
             src={logoImg}
             alt={t('brandName')}
             className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-contain shrink-0 transition-transform group-hover:scale-105"
           />
-          <div className="leading-tight">
+          <div dir={isRtl ? 'rtl' : 'ltr'} className="leading-tight">
             <span className="font-display font-bold text-sm sm:text-base block text-foreground">
               {t('brandName')}
             </span>
@@ -80,7 +89,7 @@ export default function TopNav() {
           </div>
         </button>
 
-        {/* Desktop navigation */}
+        {/* Desktop navigation — keeps tab order stable while rendering active labels cleanly */}
         <nav className="hidden md:flex items-center gap-1 bg-muted/50 p-1 rounded-xl border border-border/50">
           {links.map(({ to, label, Icon }) => {
             const active = location.pathname === to || location.pathname.startsWith(to + '/');
@@ -103,24 +112,43 @@ export default function TopNav() {
           })}
         </nav>
 
+        {/* Fixed right-hand control group — never shifts sides when switching EN <-> AR */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={toggleLang}
-            className="gap-1.5 px-2.5 h-8 sm:h-9 text-xs font-medium border-border/70 bg-background/60"
-            aria-label="Switch language"
+          <div
+            role="group"
+            aria-label="Language switcher"
+            className="inline-flex items-center rounded-xl border border-border/70 bg-muted/50 p-0.5 h-8 sm:h-9"
           >
-            <Languages className="w-3.5 h-3.5 text-primary" />
-            <span>{t('switchLangLabel')}</span>
-          </Button>
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              className={`px-2.5 h-full rounded-[9px] text-xs font-semibold transition-all ${
+                lang === 'en'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('ar')}
+              className={`px-2.5 h-full rounded-[9px] text-xs font-arabic font-semibold transition-all ${
+                lang === 'ar'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              عربي
+            </button>
+          </div>
 
           {user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex items-center gap-2 rounded-full sm:rounded-xl border border-border/70 bg-background/70 hover:bg-muted/70 p-1 sm:ps-1.5 sm:pe-2.5 sm:py-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex items-center gap-2 rounded-full sm:rounded-xl border border-border/70 bg-background/70 hover:bg-muted/70 p-1 sm:pl-1.5 sm:pr-2.5 sm:py-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={t('navProfileSettings')}
                 >
                   <Avatar className="h-7 w-7 sm:h-8 sm:w-8 border border-primary/20">
@@ -128,7 +156,7 @@ export default function TopNav() {
                       {initials}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="hidden sm:flex flex-col items-start leading-none text-start max-w-[130px]">
+                  <div className="hidden sm:flex flex-col items-start leading-none text-left max-w-[130px]">
                     <span className="text-xs font-semibold text-foreground truncate w-full">
                       {firstName}
                     </span>
@@ -141,13 +169,19 @@ export default function TopNav() {
                   <ChevronDown className="w-3.5 h-3.5 text-muted-foreground hidden sm:block shrink-0" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64 p-2">
-                <DropdownMenuLabel className="font-normal space-y-1.5 pb-2">
-                  <p className="text-sm font-semibold leading-none truncate">{displayName}</p>
-                  {user.email && (
-                    <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-                  )}
-                  <div className="pt-1 flex flex-wrap gap-1">
+              <DropdownMenuContent
+                align="end"
+                dir={isRtl ? 'rtl' : 'ltr'}
+                className="w-72 p-2"
+              >
+                <DropdownMenuLabel className="font-normal space-y-2 pb-2">
+                  <div>
+                    <p className="text-sm font-semibold leading-none truncate">{displayName}</p>
+                    {user.email && (
+                      <p className="text-xs text-muted-foreground truncate mt-1">{user.email}</p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1 pt-0.5">
                     <RoleBadge
                       role={user.role}
                       gender={user.gender}
@@ -155,6 +189,26 @@ export default function TopNav() {
                       canManageInstitutions={user.can_manage_institutions}
                       isFormerLeader={user.is_former_leader}
                     />
+                    {user.university_name && (
+                      <Badge variant="outline" className="text-[11px]">
+                        {user.university_short_name || user.university_name}
+                      </Badge>
+                    )}
+                    {user.college_name && (
+                      <Badge variant="outline" className="text-[11px]">
+                        {user.college_code || user.college_name}
+                      </Badge>
+                    )}
+                    {user.gender && !roleImpliesGender && (
+                      <Badge variant="outline" className="text-[11px]">
+                        {translateGender(user.gender, lang)}
+                      </Badge>
+                    )}
+                    {user.marital_status && (
+                      <Badge variant="secondary" className="text-[11px]">
+                        {translateMarital(user.marital_status, lang)}
+                      </Badge>
+                    )}
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />

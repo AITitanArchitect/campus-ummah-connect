@@ -8,6 +8,7 @@ import {
   CollegeItem,
   ContactRequestItem,
   downloadBatchTemplate,
+  hasHtmlTags,
   UniversityItem,
   uploadBatchFile,
   UserProfile,
@@ -60,6 +61,7 @@ type ConsoleSection = 'onboard' | 'batch' | 'colleges' | 'manage' | 'contacts';
 type ManageFilter = 'all' | 'active_uni' | 'leader' | 'alumni' | 'ustadh';
 
 const phoneRegex = /^[+\d][\d\s\-()]{6,24}$/;
+const noHtml = (v?: string) => !v || !hasHtmlTags(v);
 
 function computeAutoTempPassword(fullName: string): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -75,27 +77,68 @@ const registerMemberSchema = z.object({
     .trim()
     .min(2, 'Full name must be at least 2 characters')
     .max(100, 'Full name is too long')
+    .refine(noHtml, 'HTML tags are not allowed')
     .refine((v) => computeAutoTempPassword(v).length >= 2, 'Enter a valid name so a last-name password can be generated'),
   email: z.string().trim().email('Enter a valid email address').max(255),
-  program: z.string().trim().max(120, 'Program must be 120 characters or fewer').optional(),
+  program: z
+    .string()
+    .trim()
+    .max(120, 'Program must be 120 characters or fewer')
+    .refine(noHtml, 'HTML tags are not allowed')
+    .optional(),
 });
 
 const universitySchema = z.object({
-  uniName: z.string().trim().min(3, 'University name must be at least 3 characters').max(120),
-  uniShort: z.string().trim().max(24, 'Short name must be 24 characters or fewer').optional(),
-  uniCity: z.string().trim().max(80, 'City must be 80 characters or fewer').optional(),
+  uniName: z
+    .string()
+    .trim()
+    .min(3, 'University name must be at least 3 characters')
+    .max(120)
+    .refine(noHtml, 'HTML tags are not allowed'),
+  uniShort: z
+    .string()
+    .trim()
+    .max(24, 'Short name must be 24 characters or fewer')
+    .refine(noHtml, 'HTML tags are not allowed')
+    .optional(),
+  uniCity: z
+    .string()
+    .trim()
+    .max(80, 'City must be 80 characters or fewer')
+    .refine(noHtml, 'HTML tags are not allowed')
+    .optional(),
 });
 
 const collegeSchema = z.object({
   collegeUniId: z.string().min(1, 'Please select a university'),
-  collegeName: z.string().trim().min(2, 'College name must be at least 2 characters').max(120),
-  collegeCode: z.string().trim().max(24, 'Short code must be 24 characters or fewer').optional(),
-  collegeDesc: z.string().trim().max(400, 'Description must be 400 characters or fewer').optional(),
+  collegeName: z
+    .string()
+    .trim()
+    .min(2, 'College name must be at least 2 characters')
+    .max(120)
+    .refine(noHtml, 'HTML tags are not allowed'),
+  collegeCode: z
+    .string()
+    .trim()
+    .max(24, 'Short code must be 24 characters or fewer')
+    .refine(noHtml, 'HTML tags are not allowed')
+    .optional(),
+  collegeDesc: z
+    .string()
+    .trim()
+    .max(400, 'Description must be 400 characters or fewer')
+    .refine(noHtml, 'HTML tags are not allowed')
+    .optional(),
 });
 
 const editMemberSchema = z.object({
-  displayName: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
-  program: z.string().trim().max(120).optional(),
+  displayName: z
+    .string()
+    .trim()
+    .min(2, 'Name must be at least 2 characters')
+    .max(100)
+    .refine(noHtml, 'HTML tags are not allowed'),
+  program: z.string().trim().max(120).refine(noHtml, 'HTML tags are not allowed').optional(),
   graduationYear: z
     .string()
     .trim()
@@ -774,7 +817,7 @@ export default function LeaderConsole() {
   return (
     <div className="min-h-screen bg-background">
       <TopNav />
-      <main className="container max-w-6xl py-5 sm:py-8 px-3 sm:px-4 space-y-6">
+      <main className="container max-w-6xl py-6 sm:py-8 px-3 sm:px-4 space-y-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1.5">

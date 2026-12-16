@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { translateCategory, translateMarital } from '@/lib/i18n';
-import { api, PostItem } from '@/lib/api';
+import { api, hasHtmlTags, PostItem } from '@/lib/api';
 import TopNav from '@/components/TopNav';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -39,18 +39,27 @@ const CATEGORY_TONES: { value: string; tone: string }[] = [
   { value: 'announcement', tone: 'bg-indigo-500/15 text-indigo-800 border-indigo-500/35 dark:text-indigo-200' },
 ];
 
+const noHtml = (v?: string) => !v || !hasHtmlTags(v);
+
 const postSchema = z.object({
   title: z
     .string()
     .trim()
     .min(3, 'Title must be at least 3 characters')
-    .max(120, 'Title must be 120 characters or fewer'),
+    .max(120, 'Title must be 120 characters or fewer')
+    .refine(noHtml, 'HTML tags are not allowed'),
   body: z
     .string()
     .trim()
     .min(10, 'Details must be at least 10 characters')
-    .max(2000, 'Details must be 2,000 characters or fewer'),
-  location: z.string().trim().max(120, 'Location must be 120 characters or fewer').optional(),
+    .max(2000, 'Details must be 2,000 characters or fewer')
+    .refine(noHtml, 'HTML tags are not allowed'),
+  location: z
+    .string()
+    .trim()
+    .max(120, 'Location must be 120 characters or fewer')
+    .refine(noHtml, 'HTML tags are not allowed')
+    .optional(),
 });
 
 export default function Feed() {
@@ -145,6 +154,14 @@ export default function Feed() {
     [posts, filter]
   );
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: posts.length };
+    for (const c of CATEGORY_TONES) {
+      counts[c.value] = posts.filter((p) => p.category === c.value).length;
+    }
+    return counts;
+  }, [posts]);
+
   const initials = (n?: string) =>
     (n || 'U')
       .split(' ')
@@ -159,11 +176,11 @@ export default function Feed() {
   return (
     <div className="min-h-screen bg-background">
       <TopNav />
-      <main className="container max-w-3xl py-5 sm:py-8 px-3 sm:px-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-3 sm:gap-4">
+      <main className="container max-w-6xl py-6 sm:py-8 px-3 sm:px-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-display font-bold mb-1">{t('feedTitle')}</h1>
-            <p className="text-muted-foreground text-sm">{t('feedSubtitle')}</p>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold mb-1.5">{t('feedTitle')}</h1>
+            <p className="text-sm sm:text-base text-muted-foreground max-w-3xl">{t('feedSubtitle')}</p>
           </div>
           <Dialog
             open={createOpen}
@@ -251,159 +268,203 @@ export default function Feed() {
           </Dialog>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 pb-2 mb-5">
-          <Button
-            size="sm"
-            variant={filter === 'all' ? 'default' : 'outline'}
-            onClick={() => setFilter('all')}
-            className="rounded-lg h-8 text-xs"
-          >
-            {t('feedAll')}
-          </Button>
-          {CATEGORY_TONES.map((c) => (
+        <div className="grid lg:grid-cols-[240px_minmax(0,1fr)] gap-6 items-start">
+          {/* Mobile horizontal category pills */}
+          <div className="lg:hidden flex flex-wrap gap-1.5 pb-1">
             <Button
-              key={c.value}
               size="sm"
-              variant={filter === c.value ? 'default' : 'outline'}
-              onClick={() => setFilter(c.value)}
-              className="shrink-0 rounded-lg h-8 text-xs"
+              variant={filter === 'all' ? 'default' : 'outline'}
+              onClick={() => setFilter('all')}
+              className="rounded-lg h-8 text-xs"
             >
-              {translateCategory(c.value, lang)}
+              {t('feedAll')}
             </Button>
-          ))}
-        </div>
-
-        {loading ? (
-          <div className="space-y-3">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-36 rounded-xl" />
+            {CATEGORY_TONES.map((c) => (
+              <Button
+                key={c.value}
+                size="sm"
+                variant={filter === c.value ? 'default' : 'outline'}
+                onClick={() => setFilter(c.value)}
+                className="shrink-0 rounded-lg h-8 text-xs"
+              >
+                {translateCategory(c.value, lang)}
+              </Button>
             ))}
           </div>
-        ) : loadError ? (
-          <Card className="border-destructive/40 bg-destructive/5">
-            <CardContent className="py-8 text-center text-sm text-destructive">{loadError}</CardContent>
-          </Card>
-        ) : filtered.length === 0 ? (
-          <Card className="border-dashed border-2">
-            <CardContent className="py-12 text-center text-muted-foreground">
-              {t('feedEmpty')}
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-4">
-            {filtered.map((p) => {
-              const cat = catCfg(p.category);
-              const isLong = p.body.length > 320 || p.body.split('\n').length > 5;
-              const isExpanded = Boolean(expandedPosts[p.id]);
 
-              return (
-                <Card key={p.id} className="border border-border/60 shadow-soft animate-fade-in">
-                  <CardHeader className="pb-3 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <Badge variant="outline" className={`whitespace-nowrap text-xs ${cat.tone}`}>
-                        {translateCategory(p.category, lang)}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">
-                        {formatDistanceToNow(new Date(p.created_at), {
-                          addSuffix: true,
-                          locale: lang === 'ar' ? arLocale : enUS,
-                        })}
-                      </span>
-                    </div>
-
+          {/* Desktop sticky category rail aligned to max-w-6xl */}
+          <aside className="hidden lg:block sticky top-20">
+            <Card className="border border-border/60 shadow-soft">
+              <CardContent className="p-2 space-y-1">
+                {[
+                  { value: 'all', label: t('feedAll') },
+                  ...CATEGORY_TONES.map((c) => ({
+                    value: c.value,
+                    label: translateCategory(c.value, lang),
+                  })),
+                ].map((item) => {
+                  const active = filter === item.value;
+                  const count = categoryCounts[item.value] ?? 0;
+                  return (
                     <button
+                      key={item.value}
                       type="button"
-                      onClick={() => navigate(`/profile/${p.author_id}`)}
-                      className="flex items-center gap-3 text-start group w-fit"
+                      onClick={() => setFilter(item.value)}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all text-start ${
+                        active
+                          ? 'bg-primary text-primary-foreground shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
+                      }`}
                     >
-                      <Avatar className="h-10 w-10 shrink-0 border border-border/50">
-                        <AvatarFallback className="bg-primary text-primary-foreground text-sm font-semibold">
-                          {initials(p.author?.display_name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-medium group-hover:text-primary transition-colors">
-                            {p.author?.display_name || 'Unknown'}
-                          </span>
-                          {p.author?.role && (
-                            <RoleBadge
-                              role={p.author.role}
-                              gender={p.author.gender}
-                              isUniversityLeader={p.author.is_university_leader}
-                              canManageInstitutions={p.author.can_manage_institutions}
-                              isFormerLeader={p.author.is_former_leader}
-                            />
-                          )}
-                          {p.author?.marital_status && (
-                            <Badge variant="secondary" className="text-xs">
-                              {translateMarital(p.author.marital_status, lang)}
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                    </button>
-                  </CardHeader>
-
-                  <CardContent className="space-y-3">
-                    <h3 className="font-display font-semibold text-lg leading-snug">{p.title}</h3>
-                    <div>
-                      <p
-                        className={`text-sm whitespace-pre-wrap text-foreground/90 leading-relaxed ${
-                          isLong && !isExpanded ? 'line-clamp-5' : ''
-                        }`}
+                      <span className="truncate">{item.label}</span>
+                      <Badge
+                        variant={active ? 'secondary' : 'outline'}
+                        className="shrink-0 text-[11px] px-1.5 py-0"
                       >
-                        {p.body}
-                      </p>
-                      {isLong && (
+                        {count}
+                      </Badge>
+                    </button>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          </aside>
+
+          {/* Feed stream */}
+          <div className="min-w-0">
+            {loading ? (
+              <div className="space-y-3">
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-36 rounded-xl" />
+                ))}
+              </div>
+            ) : loadError ? (
+              <Card className="border-destructive/40 bg-destructive/5">
+                <CardContent className="py-8 text-center text-sm text-destructive">{loadError}</CardContent>
+              </Card>
+            ) : filtered.length === 0 ? (
+              <Card className="border-dashed border-2">
+                <CardContent className="py-12 text-center text-muted-foreground">
+                  {t('feedEmpty')}
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-4">
+                {filtered.map((p) => {
+                  const cat = catCfg(p.category);
+                  const isLong = p.body.length > 320 || p.body.split('\n').length > 5;
+                  const isExpanded = Boolean(expandedPosts[p.id]);
+
+                  return (
+                    <Card key={p.id} className="border border-border/60 shadow-soft animate-fade-in">
+                      <CardHeader className="pb-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <Badge variant="outline" className={`whitespace-nowrap text-xs ${cat.tone}`}>
+                            {translateCategory(p.category, lang)}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {formatDistanceToNow(new Date(p.created_at), {
+                              addSuffix: true,
+                              locale: lang === 'ar' ? arLocale : enUS,
+                            })}
+                          </span>
+                        </div>
+
                         <button
                           type="button"
-                          onClick={() =>
-                            setExpandedPosts((prev) => ({ ...prev, [p.id]: !isExpanded }))
-                          }
-                          className="mt-1 text-xs font-medium text-primary hover:underline"
+                          onClick={() => navigate(`/profile/${p.author_id}`)}
+                          className="flex items-center gap-3 text-start group w-fit"
                         >
-                          {isExpanded ? t('feedShowLess') : t('feedReadMore')}
+                          <Avatar className="h-10 w-10 shrink-0 border border-border/50">
+                            <AvatarFallback className="bg-primary text-primary-foreground text-sm font-semibold">
+                              {initials(p.author?.display_name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-medium group-hover:text-primary transition-colors">
+                                {p.author?.display_name || 'Unknown'}
+                              </span>
+                              {p.author?.role && (
+                                <RoleBadge
+                                  role={p.author.role}
+                                  gender={p.author.gender}
+                                  isUniversityLeader={p.author.is_university_leader}
+                                  canManageInstitutions={p.author.can_manage_institutions}
+                                  isFormerLeader={p.author.is_former_leader}
+                                />
+                              )}
+                              {p.author?.marital_status && (
+                                <Badge variant="secondary" className="text-xs">
+                                  {translateMarital(p.author.marital_status, lang)}
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
                         </button>
-                      )}
-                    </div>
+                      </CardHeader>
 
-                    {(p.location ||
-                      p.author_id === user?.id ||
-                      user?.is_leader ||
-                      user?.is_admin ||
-                      user?.user_type === 'ustadh') && (
-                      <div className="flex items-center justify-between pt-2.5 border-t border-border/50 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-3">
-                          {p.location && (
-                            <span className="flex items-center gap-1 text-xs">
-                              <MapPin className="w-3.5 h-3.5 shrink-0" />
-                              {p.location}
-                            </span>
+                      <CardContent className="space-y-3">
+                        <h3 className="font-display font-semibold text-lg leading-snug">{p.title}</h3>
+                        <div>
+                          <p
+                            className={`text-sm whitespace-pre-wrap text-foreground/90 leading-relaxed ${
+                              isLong && !isExpanded ? 'line-clamp-5' : ''
+                            }`}
+                          >
+                            {p.body}
+                          </p>
+                          {isLong && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedPosts((prev) => ({ ...prev, [p.id]: !isExpanded }))
+                              }
+                              className="mt-1 text-xs font-medium text-primary hover:underline"
+                            >
+                              {isExpanded ? t('feedShowLess') : t('feedReadMore')}
+                            </button>
                           )}
                         </div>
-                        {(p.author_id === user?.id ||
+
+                        {(p.location ||
+                          p.author_id === user?.id ||
                           user?.is_leader ||
                           user?.is_admin ||
                           user?.user_type === 'ustadh') && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleDelete(p.id)}
-                            className="text-destructive hover:text-destructive gap-1 h-8 text-xs"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            {t('deleteLabel')}
-                          </Button>
+                          <div className="flex items-center justify-between pt-2.5 border-t border-border/50 text-sm text-muted-foreground">
+                            <div className="flex items-center gap-3">
+                              {p.location && (
+                                <span className="flex items-center gap-1 text-xs">
+                                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                                  {p.location}
+                                </span>
+                              )}
+                            </div>
+                            {(p.author_id === user?.id ||
+                              user?.is_leader ||
+                              user?.is_admin ||
+                              user?.user_type === 'ustadh') && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleDelete(p.id)}
+                                className="text-destructive hover:text-destructive gap-1 h-8 text-xs"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                {t('deleteLabel')}
+                              </Button>
+                            )}
+                          </div>
                         )}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              );
-            })}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </main>
     </div>
   );

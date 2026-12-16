@@ -279,7 +279,7 @@ export default function Directory() {
   return (
     <div className="min-h-screen bg-background">
       <TopNav />
-      <main className="container max-w-6xl py-5 sm:py-8 px-3 sm:px-4">
+      <main className="container max-w-6xl py-6 sm:py-8 px-3 sm:px-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl sm:text-3xl font-display font-bold mb-1.5">{t('dirTitle')}</h1>

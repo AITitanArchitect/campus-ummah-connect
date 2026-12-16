@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { api, PostItem, UserProfile } from '@/lib/api';
+import { api, hasHtmlTags, PostItem, UserProfile } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { translateGender, translateMarital } from '@/lib/i18n';
@@ -65,6 +65,10 @@ export default function PublicProfile() {
       setReasonError(t('profReqMinErr'));
       return;
     }
+    if (hasHtmlTags(reason)) {
+      setReasonError('HTML tags are not allowed.');
+      return;
+    }
     setReasonError('');
     setSubmittingReq(true);
     try {
@@ -127,9 +131,8 @@ export default function PublicProfile() {
       <TopNav />
       <main className="container max-w-3xl py-6 sm:py-8 px-3 sm:px-4 space-y-6">
         <Card
-          className={`border shadow-soft ${
-            isTeacher ? 'border-amber-500/35 bg-amber-500/[0.02]' : 'border-border/60'
-          }`}
+          className={`border shadow-soft ${isTeacher ? 'border-amber-500/35 bg-amber-500/[0.02]' : 'border-border/60'
+            }`}
         >
           <CardContent className="p-6 flex flex-col sm:flex-row gap-6">
             <Avatar className="h-24 w-24 mx-auto sm:mx-0 shrink-0 border border-border/60">
