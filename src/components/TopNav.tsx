@@ -144,7 +144,7 @@ export default function TopNav() {
           </div>
 
           {user ? (
-            <DropdownMenu>
+            <DropdownMenu dir={isRtl ? 'rtl' : 'ltr'}>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
@@ -171,7 +171,6 @@ export default function TopNav() {
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                dir={isRtl ? 'rtl' : 'ltr'}
                 className="w-72 p-2"
               >
                 <DropdownMenuLabel className="font-normal space-y-2 pb-2">
