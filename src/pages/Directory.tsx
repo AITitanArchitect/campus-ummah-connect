@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
-import { translateGender, translateMarital } from '@/lib/i18n';
 import { api, CollegeItem, UniversityItem, UserProfile } from '@/lib/api';
 import TopNav from '@/components/TopNav';
 import { Card, CardContent } from '@/components/ui/card';
@@ -17,19 +16,17 @@ import { TANZANIA_REGIONS } from '@/lib/tanzaniaRegions';
 import {
   Search,
   MapPin,
-  Building2,
   LayoutGrid,
   Layers,
   ChevronRight,
   SlidersHorizontal,
   RotateCcw,
-  GraduationCap,
 } from 'lucide-react';
 
 export default function Directory() {
   const navigate = useNavigate();
   const { loading: authLoading } = useAuth();
-  const { lang, t } = useLanguage();
+  const { t } = useLanguage();
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [universities, setUniversities] = useState<UniversityItem[]>([]);
   const [colleges, setColleges] = useState<CollegeItem[]>([]);
@@ -168,40 +165,57 @@ export default function Directory() {
   const renderCard = (p: UserProfile) => {
     const name = p.display_name || p.username;
     const isTeacher = p.user_type === 'ustadh';
-    const roleImpliesGender =
-      p.role === 'leader' || p.role === 'ustadh' || p.role === 'ostadh' || p.role === 'teacher';
+    const isAlumni = p.user_type === 'student' && p.student_status === 'alumni';
     const uniLabel = p.university_short_name || p.university_name || p.university || '';
     const colLabel = p.college_code || p.college_name || '';
+
+    // 1-line priority subtitle (no duplicate college code or stacked icon walls)
+    let subtitle = '';
+    if (isTeacher) {
+      subtitle = [p.profession, p.organization || p.workplace].filter(Boolean).join(' · ');
+    } else if (isAlumni) {
+      const work = [p.position, p.organization || p.workplace].filter(Boolean).join(' @ ');
+      subtitle =
+        work ||
+        [p.program, p.graduation_year ? String(p.graduation_year) : ''].filter(Boolean).join(' · ');
+    } else {
+      subtitle = [p.program, p.graduation_year ? String(p.graduation_year) : '']
+        .filter(Boolean)
+        .join(' · ');
+    }
+
+    const institutionLine = [uniLabel, colLabel].filter(Boolean).join(' · ');
 
     return (
       <Card
         key={p.id}
         className={`h-full border shadow-soft hover:shadow-medium transition-all cursor-pointer group ${
           isTeacher
-            ? 'border-amber-500/35 bg-amber-500/[0.02] hover:border-amber-500/60'
+            ? 'border-amber-500/35 bg-amber-500/[0.025] hover:border-amber-500/60'
             : 'border-border/60 hover:border-primary/35'
         }`}
         onClick={() => navigate(`/profile/${p.id}`)}
       >
-        <CardContent className="p-5 h-full flex flex-col justify-between gap-3">
-          <div className="space-y-3">
-            <div className="flex items-start gap-3">
-              <Avatar className="h-12 w-12 shrink-0 border border-border/50">
+        <CardContent className="p-4 sm:p-5 h-full flex flex-col justify-between gap-3.5">
+          {/* Layer 1: Identity Header (Avatar + Name + 1 Primary RoleBadge) */}
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-3">
+              <Avatar className="h-11 w-11 shrink-0 border border-border/50">
                 <AvatarFallback
                   className={
                     isTeacher
-                      ? 'bg-amber-500/20 text-amber-900 dark:text-amber-200 font-semibold'
-                      : 'bg-primary text-primary-foreground font-semibold'
+                      ? 'bg-amber-500/20 text-amber-900 dark:text-amber-200 font-semibold text-sm'
+                      : 'bg-primary text-primary-foreground font-semibold text-sm'
                   }
                 >
                   {initials(name)}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1 min-w-0">
-                <p className="font-semibold text-foreground group-hover:text-primary transition-colors truncate">
+                <p className="font-semibold text-foreground group-hover:text-primary transition-colors truncate leading-snug">
                   {name}
                 </p>
-                <div className="flex flex-wrap gap-1 mt-1.5">
+                <div className="flex flex-wrap gap-1 mt-1">
                   <RoleBadge
                     role={p.role}
                     gender={p.gender}
@@ -209,61 +223,27 @@ export default function Directory() {
                     canManageInstitutions={p.can_manage_institutions}
                     isFormerLeader={p.is_former_leader}
                   />
-                  {p.gender && !roleImpliesGender && (
-                    <Badge variant="outline" className="text-xs">
-                      {translateGender(p.gender, lang)}
-                    </Badge>
-                  )}
-                  {p.marital_status && (
-                    <Badge variant="secondary" className="text-xs">
-                      {translateMarital(p.marital_status, lang)}
-                    </Badge>
-                  )}
                 </div>
               </div>
             </div>
 
-            <div className="text-sm text-muted-foreground space-y-1.5">
-              {(p.program || (!isTeacher && colLabel)) && (
-                <div className="flex items-center gap-2 text-xs">
-                  <GraduationCap className="w-3.5 h-3.5 shrink-0 text-primary/70" />
-                  <span className="truncate">
-                    {[p.program, p.graduation_year ? String(p.graduation_year) : '']
-                      .filter(Boolean)
-                      .join(' · ') || colLabel}
-                  </span>
-                </div>
-              )}
-              {(p.position || p.organization || p.workplace) && (
-                <div className="flex items-center gap-2 text-xs">
-                  <Building2 className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">
-                    {[p.position, p.organization || p.workplace].filter(Boolean).join(' @ ')}
-                  </span>
-                </div>
-              )}
-              {(p.region || p.current_location) && (
-                <div className="flex items-center gap-2 text-xs">
-                  <MapPin className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">
-                    {[p.region, p.current_location].filter(Boolean).join(' · ')}
-                  </span>
-                </div>
-              )}
-            </div>
+            {/* Layer 2: Single clean headline line (only if present) */}
+            {subtitle && (
+              <p className="text-xs text-muted-foreground truncate">{subtitle}</p>
+            )}
           </div>
 
+          {/* Layer 3: Compact Footer (Institution / Region + View Profile) */}
           <div className="pt-2.5 border-t border-border/50 flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5 min-w-0 truncate">
-              {uniLabel && (
-                <Badge variant="outline" className="text-[11px] font-normal px-2 py-0">
-                  {uniLabel}
-                </Badge>
+            <div className="flex items-center gap-2 min-w-0 text-muted-foreground">
+              {institutionLine && (
+                <span className="font-medium text-foreground/80 truncate">{institutionLine}</span>
               )}
-              {colLabel && (
-                <Badge variant="outline" className="text-[11px] font-normal px-2 py-0 truncate">
-                  {colLabel}
-                </Badge>
+              {p.region && (
+                <span className="inline-flex items-center gap-1 truncate">
+                  <MapPin className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{p.region}</span>
+                </span>
               )}
             </div>
             <span className="inline-flex items-center gap-0.5 text-primary font-medium shrink-0">

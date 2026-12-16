@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
@@ -244,8 +245,8 @@ export default function Settings() {
     return (
       <div className="min-h-screen bg-background">
         <TopNav />
-        <div className="container max-w-2xl py-8">
-          <Skeleton className="h-8 w-32 mb-8" />
+        <div className="container max-w-6xl py-6 sm:py-8 px-3 sm:px-4 space-y-4">
+          <Skeleton className="h-10 w-48" />
           <Skeleton className="h-96 rounded-xl" />
         </div>
       </div>
@@ -253,27 +254,56 @@ export default function Settings() {
   }
 
   const isLockedStudent = Boolean(user && user.user_type === 'student' && !user.is_leader && !user.is_admin);
+  const lockedCollegeDisplay = user?.college_name
+    ? user.college_code
+      ? `${user.college_code} — ${user.college_name}`
+      : user.college_name
+    : t('unassigned');
+  const userInitials = (user?.display_name || user?.username || 'U')
+    .split(' ')
+    .filter(Boolean)
+    .map((x) => x[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <div className="min-h-screen bg-background">
       <TopNav />
 
-      <main className="container max-w-2xl py-6 sm:py-8 px-3 sm:px-4 space-y-6">
-        <Card className="border border-border/60 shadow-soft animate-fade-in">
-          <CardHeader>
-            <CardTitle className="font-display">{t('setTitle')}</CardTitle>
-            <CardDescription>{t('setSectionDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {!user ? (
-              <div className="py-6 text-center space-y-4">
-                <p className="text-muted-foreground">{t('profSignInToView')}</p>
-                <Button onClick={() => navigate('/')}>{t('signIn')}</Button>
-              </div>
-            ) : (
-              <form onSubmit={handleSave} className="space-y-6">
-                <div className="rounded-xl border border-border/60 bg-muted/30 p-3.5 flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
+      <main className="container max-w-6xl py-6 sm:py-8 px-3 sm:px-4 space-y-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold mb-1.5">{t('setTitle')}</h1>
+          <p className="text-sm sm:text-base text-muted-foreground">{t('setSubtitle')}</p>
+        </div>
+
+        {!user ? (
+          <Card className="border border-border/60 shadow-soft">
+            <CardContent className="py-10 text-center space-y-4">
+              <p className="text-muted-foreground">{t('profSignInToView')}</p>
+              <Button onClick={() => navigate('/')}>{t('signIn')}</Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid lg:grid-cols-[320px_minmax(0,1fr)] gap-6 items-start">
+            {/* Left/Start column: Account Summary + Security Card */}
+            <div className="space-y-6 lg:sticky lg:top-20">
+              <Card className="border border-border/60 shadow-soft animate-fade-in">
+                <CardContent className="p-5 space-y-4">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-12 w-12 shrink-0 border border-border/60">
+                      <AvatarFallback className="bg-primary text-primary-foreground font-semibold">
+                        {userInitials}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate">{user.display_name || user.username}</p>
+                      {user.email && (
+                        <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-border/50">
                     <RoleBadge
                       role={user.role}
                       gender={user.gender}
@@ -293,112 +323,173 @@ export default function Settings() {
                       </Badge>
                     )}
                   </div>
-                </div>
+                </CardContent>
+              </Card>
 
-                <div className="space-y-2">
-                  <Label htmlFor="displayName">{t('setDisplayName')}</Label>
-                  <Input
-                    id="displayName"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder={t('setDisplayName')}
-                    className={errors.displayName ? 'border-destructive' : ''}
-                  />
-                  {errors.displayName && (
-                    <p className="text-xs text-destructive">{errors.displayName}</p>
-                  )}
-                </div>
+              <Card className="border border-border/60 shadow-soft animate-fade-in">
+                <CardHeader className="pb-3">
+                  <CardTitle className="font-display flex items-center gap-2 text-base">
+                    <LockKeyhole className="w-4 h-4 text-primary shrink-0" />
+                    {t('setSecurityTitle')}
+                  </CardTitle>
+                  <CardDescription className="text-xs">{t('setSecurityDesc')}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handlePasswordChange} className="space-y-3.5">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="settings-new-pwd">{t('pwdNewLabel')}</Label>
+                      <Input
+                        id="settings-new-pwd"
+                        type="password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder={t('pwdNewPlaceholder')}
+                        className={pwdErrors.newPassword ? 'border-destructive' : ''}
+                      />
+                      {pwdErrors.newPassword && (
+                        <p className="text-xs text-destructive">{pwdErrors.newPassword}</p>
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="settings-confirm-pwd">{t('pwdConfirmLabel')}</Label>
+                      <Input
+                        id="settings-confirm-pwd"
+                        type="password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder={t('pwdConfirmPlaceholder')}
+                        className={pwdErrors.confirmPassword ? 'border-destructive' : ''}
+                      />
+                      {pwdErrors.confirmPassword && (
+                        <p className="text-xs text-destructive">{pwdErrors.confirmPassword}</p>
+                      )}
+                    </div>
+                    <Button type="submit" variant="outline" className="w-full" disabled={savingPwd}>
+                      {savingPwd ? t('pwdSavingBtn') : t('pwdSaveBtn')}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+            </div>
 
-                <div className="grid sm:grid-cols-2 gap-4">
+            {/* Right/Main column: Profile Information Form */}
+            <Card className="border border-border/60 shadow-soft animate-fade-in min-w-0">
+              <CardHeader>
+                <CardTitle className="font-display text-xl">{t('setSectionTitle')}</CardTitle>
+                <CardDescription>{t('setSectionDesc')}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleSave} className="space-y-6">
                   <div className="space-y-2">
-                    <Label>
-                      {t('setGender')} {user.gender ? t('setLocked') : ''}
-                    </Label>
-                    <Select value={gender} onValueChange={setGender} disabled={!!user.gender}>
-                      <SelectTrigger><SelectValue placeholder={t('setSelectGender')} /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="male">{t('setMaleOpt')}</SelectItem>
-                        <SelectItem value="female">{t('setFemaleOpt')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>
-                      {t('setMaritalStatus')} <span className="text-destructive">*</span>
-                    </Label>
-                    <Select
-                      value={maritalStatus}
-                      onValueChange={(v) => {
-                        setMaritalStatus(v);
-                        setErrors((prev) => ({ ...prev, marital_status: '' }));
-                      }}
-                    >
-                      <SelectTrigger className={errors.marital_status ? 'border-destructive' : ''}>
-                        <SelectValue placeholder={t('setMaritalPlaceholder')} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="single">{t('single')}</SelectItem>
-                        <SelectItem value="married">{t('married')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {errors.marital_status && (
-                      <p className="text-xs text-destructive">{errors.marital_status}</p>
+                    <Label htmlFor="displayName">{t('setDisplayName')}</Label>
+                    <Input
+                      id="displayName"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder={t('setDisplayName')}
+                      className={errors.displayName ? 'border-destructive' : ''}
+                    />
+                    {errors.displayName && (
+                      <p className="text-xs text-destructive">{errors.displayName}</p>
                     )}
                   </div>
-                </div>
 
-                {user.user_type === 'student' && (
-                  <div className="space-y-2">
-                    <Label>
-                      {t('setCollegeCategory')} {isLockedStudent ? t('setLockedByLeader') : ''}
-                    </Label>
-                    <Select
-                      value={collegeId}
-                      onValueChange={setCollegeId}
-                      disabled={isLockedStudent}
-                    >
-                      <SelectTrigger><SelectValue placeholder={t('setSelectCollege')} /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">{t('unassigned')}</SelectItem>
-                        {colleges.map((c) => (
-                          <SelectItem key={c.id} value={String(c.id)}>
-                            {c.name} {c.code ? `(${c.code})` : ''}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                  <div className="grid sm:grid-cols-2 gap-4 items-start">
+                    <div className="space-y-2">
+                      <Label>
+                        {t('setGender')} {user.gender ? t('setLocked') : ''}
+                      </Label>
+                      <Select value={gender} onValueChange={setGender} disabled={!!user.gender}>
+                        <SelectTrigger><SelectValue placeholder={t('setSelectGender')} /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="male">{t('setMaleOpt')}</SelectItem>
+                          <SelectItem value="female">{t('setFemaleOpt')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>
+                        {t('setMaritalStatus')} <span className="text-destructive">*</span>
+                      </Label>
+                      <Select
+                        value={maritalStatus}
+                        onValueChange={(v) => {
+                          setMaritalStatus(v);
+                          setErrors((prev) => ({ ...prev, marital_status: '' }));
+                        }}
+                      >
+                        <SelectTrigger className={errors.marital_status ? 'border-destructive' : ''}>
+                          <SelectValue placeholder={t('setMaritalPlaceholder')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="single">{t('single')}</SelectItem>
+                          <SelectItem value="married">{t('married')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {errors.marital_status && (
+                        <p className="text-xs text-destructive">{errors.marital_status}</p>
+                      )}
+                    </div>
                   </div>
-                )}
 
-                <div className={user.user_type === 'student' ? 'grid sm:grid-cols-2 gap-4' : 'grid gap-4'}>
-                  <div className="space-y-2">
-                    <Label htmlFor="university">
-                      {t('setUniversity')} {isLockedStudent ? t('setLockedByLeader') : ''}
-                    </Label>
-                    <Input
-                      id="university"
-                      value={university}
-                      onChange={(e) => setUniversity(e.target.value)}
-                      placeholder={t('setUniPlaceholder')}
-                      disabled={isLockedStudent}
-                    />
-                  </div>
                   {user.user_type === 'student' && (
                     <div className="space-y-2">
-                      <Label htmlFor="program">{t('setProgram')}</Label>
-                      <Input
-                        id="program"
-                        value={program}
-                        onChange={(e) => setProgram(e.target.value)}
-                        placeholder={t('setProgramPlaceholder')}
-                        className={errors.program ? 'border-destructive' : ''}
-                      />
-                      {errors.program && (
-                        <p className="text-xs text-destructive">{errors.program}</p>
+                      <Label>
+                        {t('setCollegeCategory')} {isLockedStudent ? t('setLockedByLeader') : ''}
+                      </Label>
+                      {isLockedStudent ? (
+                        <Input value={lockedCollegeDisplay} disabled />
+                      ) : (
+                        <Select value={collegeId} onValueChange={setCollegeId}>
+                          <SelectTrigger><SelectValue placeholder={t('setSelectCollege')} /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">{t('unassigned')}</SelectItem>
+                            {colleges.map((c) => (
+                              <SelectItem key={c.id} value={String(c.id)}>
+                                {c.name} {c.code ? `(${c.code})` : ''}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       )}
                     </div>
                   )}
-                </div>
+
+                  <div
+                    className={
+                      user.user_type === 'student'
+                        ? 'grid sm:grid-cols-2 gap-4 items-end'
+                        : 'grid gap-4'
+                    }
+                  >
+                    <div className="space-y-2">
+                      <Label htmlFor="university">
+                        {t('setUniversity')} {isLockedStudent ? t('setLockedByLeader') : ''}
+                      </Label>
+                      <Input
+                        id="university"
+                        value={university}
+                        onChange={(e) => setUniversity(e.target.value)}
+                        placeholder={t('setUniPlaceholder')}
+                        disabled={isLockedStudent}
+                      />
+                    </div>
+                    {user.user_type === 'student' && (
+                      <div className="space-y-2">
+                        <Label htmlFor="program">{t('setProgram')}</Label>
+                        <Input
+                          id="program"
+                          value={program}
+                          onChange={(e) => setProgram(e.target.value)}
+                          placeholder={t('setProgramPlaceholder')}
+                          className={errors.program ? 'border-destructive' : ''}
+                        />
+                        {errors.program && (
+                          <p className="text-xs text-destructive">{errors.program}</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="bio">{t('setBio')}</Label>
@@ -576,57 +667,9 @@ export default function Settings() {
                   </Button>
                 </div>
               </form>
-            )}
-          </CardContent>
-        </Card>
-
-        {user && (
-          <Card className="border border-border/60 shadow-soft animate-fade-in">
-            <CardHeader>
-              <CardTitle className="font-display flex items-center gap-2 text-lg">
-                <LockKeyhole className="w-5 h-5 text-primary" />
-                {t('setSecurityTitle')}
-              </CardTitle>
-              <CardDescription>{t('setSecurityDesc')}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handlePasswordChange} className="space-y-4">
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="settings-new-pwd">{t('pwdNewLabel')}</Label>
-                    <Input
-                      id="settings-new-pwd"
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder={t('pwdNewPlaceholder')}
-                      className={pwdErrors.newPassword ? 'border-destructive' : ''}
-                    />
-                    {pwdErrors.newPassword && (
-                      <p className="text-xs text-destructive">{pwdErrors.newPassword}</p>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="settings-confirm-pwd">{t('pwdConfirmLabel')}</Label>
-                    <Input
-                      id="settings-confirm-pwd"
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder={t('pwdConfirmPlaceholder')}
-                      className={pwdErrors.confirmPassword ? 'border-destructive' : ''}
-                    />
-                    {pwdErrors.confirmPassword && (
-                      <p className="text-xs text-destructive">{pwdErrors.confirmPassword}</p>
-                    )}
-                  </div>
-                </div>
-                <Button type="submit" variant="outline" disabled={savingPwd}>
-                  {savingPwd ? t('pwdSavingBtn') : t('pwdSaveBtn')}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </div>
         )}
       </main>
     </div>
