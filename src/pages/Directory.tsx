@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
-import { translateGender, translateMarital } from '@/lib/i18n';
 import { api, CollegeItem, UniversityItem, UserProfile } from '@/lib/api';
 import TopNav from '@/components/TopNav';
 import { Card, CardContent } from '@/components/ui/card';
@@ -14,12 +13,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import RoleBadge from '@/components/RoleBadge';
 import { TANZANIA_REGIONS } from '@/lib/tanzaniaRegions';
-import { Search, MapPin, Building2, LayoutGrid, Layers } from 'lucide-react';
+import {
+  Search,
+  MapPin,
+  LayoutGrid,
+  Layers,
+  ChevronRight,
+  SlidersHorizontal,
+  RotateCcw,
+} from 'lucide-react';
 
 export default function Directory() {
   const navigate = useNavigate();
   const { loading: authLoading } = useAuth();
-  const { lang, t } = useLanguage();
+  const { t } = useLanguage();
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [universities, setUniversities] = useState<UniversityItem[]>([]);
   const [colleges, setColleges] = useState<CollegeItem[]>([]);
@@ -34,6 +41,7 @@ export default function Directory() {
   const [genderFilter, setGenderFilter] = useState<string>('all');
   const [maritalFilter, setMaritalFilter] = useState<string>('all');
   const [groupByCollege, setGroupByCollege] = useState(false);
+  const [showMobileExtraFilters, setShowMobileExtraFilters] = useState(false);
 
   const fetchDirectory = useCallback(async () => {
     setLoading(true);
@@ -98,7 +106,9 @@ export default function Directory() {
           (p.college_code || '').toLowerCase().includes(s) ||
           (p.program || '').toLowerCase().includes(s) ||
           (p.region || '').toLowerCase().includes(s) ||
-          (p.current_location || '').toLowerCase().includes(s)
+          (p.current_location || '').toLowerCase().includes(s) ||
+          (p.organization || '').toLowerCase().includes(s) ||
+          (p.profession || '').toLowerCase().includes(s)
         );
       }),
     [profiles, search]
@@ -119,9 +129,34 @@ export default function Directory() {
     return Array.from(groups.entries());
   }, [filtered, t]);
 
+  const hasActiveFilters =
+    Boolean(search) ||
+    universityFilter !== 'all' ||
+    collegeFilter !== 'all' ||
+    stateFilter !== 'all' ||
+    genderFilter !== 'all' ||
+    regionFilter !== 'all' ||
+    maritalFilter !== 'all';
+
+  const extraFilterCount =
+    (genderFilter !== 'all' ? 1 : 0) +
+    (regionFilter !== 'all' ? 1 : 0) +
+    (maritalFilter !== 'all' ? 1 : 0);
+
+  const resetFilters = () => {
+    setSearch('');
+    setUniversityFilter('all');
+    setCollegeFilter('all');
+    setStateFilter('all');
+    setGenderFilter('all');
+    setRegionFilter('all');
+    setMaritalFilter('all');
+  };
+
   const initials = (n: string) =>
-    n
+    (n || 'U')
       .split(' ')
+      .filter(Boolean)
       .map((x) => x[0])
       .join('')
       .slice(0, 2)
@@ -129,69 +164,92 @@ export default function Directory() {
 
   const renderCard = (p: UserProfile) => {
     const name = p.display_name || p.username;
+    const isTeacher = p.user_type === 'ustadh';
+    const isAlumni = p.user_type === 'student' && p.student_status === 'alumni';
+    const uniLabel = p.university_short_name || p.university_name || p.university || '';
+    const colLabel = p.college_code || p.college_name || '';
+
+    // 1-line priority subtitle (no duplicate college code or stacked icon walls)
+    let subtitle = '';
+    if (isTeacher) {
+      subtitle = [p.profession, p.organization || p.workplace].filter(Boolean).join(' · ');
+    } else if (isAlumni) {
+      const work = [p.position, p.organization || p.workplace].filter(Boolean).join(' @ ');
+      subtitle =
+        work ||
+        [p.program, p.graduation_year ? String(p.graduation_year) : ''].filter(Boolean).join(' · ');
+    } else {
+      subtitle = [p.program, p.graduation_year ? String(p.graduation_year) : '']
+        .filter(Boolean)
+        .join(' · ');
+    }
+
+    const institutionLine = [uniLabel, colLabel].filter(Boolean).join(' · ');
+
     return (
       <Card
         key={p.id}
-        className="border-0 shadow-soft hover:shadow-medium transition cursor-pointer"
+        className={`h-full border shadow-soft hover:shadow-medium transition-all cursor-pointer group ${
+          isTeacher
+            ? 'border-amber-500/35 bg-amber-500/[0.025] hover:border-amber-500/60'
+            : 'border-border/60 hover:border-primary/35'
+        }`}
         onClick={() => navigate(`/profile/${p.id}`)}
       >
-        <CardContent className="p-5 space-y-3">
-          <div className="flex items-start gap-3">
-            <Avatar className="h-12 w-12">
-              <AvatarFallback className="bg-primary text-primary-foreground">
-                {initials(name)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold truncate">{name}</p>
-              <div className="flex flex-wrap gap-1 mt-1">
-                <RoleBadge
-                  role={p.role}
-                  gender={p.gender}
-                  isUniversityLeader={p.is_university_leader}
-                  canManageInstitutions={p.can_manage_institutions}
-                  isFormerLeader={p.is_former_leader}
-                />
-                {p.college_name && (
-                  <Badge variant="outline" className="text-xs">
-                    {p.college_code || p.college_name}
-                  </Badge>
-                )}
-                {p.gender && (
-                  <Badge variant="outline" className="text-xs">
-                    {translateGender(p.gender, lang)}
-                  </Badge>
-                )}
-                {p.marital_status && (
-                  <Badge variant="secondary" className="text-xs">
-                    {translateMarital(p.marital_status, lang)}
-                  </Badge>
-                )}
+        <CardContent className="p-4 sm:p-5 h-full flex flex-col justify-between gap-3.5">
+          {/* Layer 1: Identity Header (Avatar + Name + 1 Primary RoleBadge) */}
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-3">
+              <Avatar className="h-11 w-11 shrink-0 border border-border/50">
+                <AvatarFallback
+                  className={
+                    isTeacher
+                      ? 'bg-amber-500/20 text-amber-900 dark:text-amber-200 font-semibold text-sm'
+                      : 'bg-primary text-primary-foreground font-semibold text-sm'
+                  }
+                >
+                  {initials(name)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-foreground group-hover:text-primary transition-colors truncate leading-snug">
+                  {name}
+                </p>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  <RoleBadge
+                    role={p.role}
+                    gender={p.gender}
+                    isUniversityLeader={p.is_university_leader}
+                    canManageInstitutions={p.can_manage_institutions}
+                    isFormerLeader={p.is_former_leader}
+                  />
+                </div>
               </div>
             </div>
+
+            {/* Layer 2: Single clean headline line (only if present) */}
+            {subtitle && (
+              <p className="text-xs text-muted-foreground truncate">{subtitle}</p>
+            )}
           </div>
-          <div className="text-sm text-muted-foreground space-y-1">
-            {(p.position || p.organization) && (
-              <div className="flex items-center gap-2">
-                <Building2 className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">
-                  {[p.position, p.organization].filter(Boolean).join(' @ ')}
+
+          {/* Layer 3: Compact Footer (Institution / Region + View Profile) */}
+          <div className="pt-2.5 border-t border-border/50 flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 min-w-0 text-muted-foreground">
+              {institutionLine && (
+                <span className="font-medium text-foreground/80 truncate">{institutionLine}</span>
+              )}
+              {p.region && (
+                <span className="inline-flex items-center gap-1 truncate">
+                  <MapPin className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{p.region}</span>
                 </span>
-              </div>
-            )}
-            {(p.region || p.current_location) && (
-              <div className="flex items-center gap-2">
-                <MapPin className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">
-                  {[p.region, p.current_location].filter(Boolean).join(' · ')}
-                </span>
-              </div>
-            )}
-            {(p.program || p.university_name) && (
-              <p className="truncate text-xs">
-                {[p.program, p.university_short_name || p.university_name].filter(Boolean).join(' · ')}
-              </p>
-            )}
+              )}
+            </div>
+            <span className="inline-flex items-center gap-0.5 text-primary font-medium shrink-0">
+              {t('dirViewProfile')}
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform rtl:rotate-180" />
+            </span>
           </div>
         </CardContent>
       </Card>
@@ -201,109 +259,159 @@ export default function Directory() {
   return (
     <div className="min-h-screen bg-background">
       <TopNav />
-      <main className="container max-w-6xl py-5 sm:py-8 px-3 sm:px-4">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 sm:mb-8">
+      <main className="container max-w-6xl py-6 sm:py-8 px-3 sm:px-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-display font-bold mb-2">{t('dirTitle')}</h1>
-            <p className="text-sm sm:text-base text-muted-foreground">{t('dirSubtitle')}</p>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold mb-1.5">{t('dirTitle')}</h1>
+            <p className="text-sm sm:text-base text-muted-foreground max-w-3xl">{t('dirSubtitle')}</p>
           </div>
           <Button
             variant={groupByCollege ? 'default' : 'outline'}
             onClick={() => setGroupByCollege((v) => !v)}
-            className="gap-2 self-start sm:self-auto"
+            className="gap-2 self-start sm:self-auto shrink-0"
           >
             {groupByCollege ? <LayoutGrid className="w-4 h-4" /> : <Layers className="w-4 h-4" />}
             {groupByCollege ? t('dirFlatGrid') : t('dirGroupByCollege')}
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-3 mb-6">
-          <div className="relative sm:col-span-2 lg:flex-1 lg:min-w-[220px]">
-            <Search className="absolute left-3 rtl:left-auto rtl:right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder={t('dirSearchPlaceholder')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 rtl:pl-3 rtl:pr-9"
-            />
-          </div>
+        {/* Clean Responsive Filter Card */}
+        <Card className="border border-border/60 shadow-soft mb-6">
+          <CardContent className="p-3.5 sm:p-4 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-2.5">
+              <div className="relative sm:col-span-2 lg:flex-1 lg:min-w-[230px]">
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  placeholder={t('dirSearchPlaceholder')}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="ps-9"
+                />
+              </div>
 
-          <Select
-            value={universityFilter}
-            onValueChange={(v) => {
-              setUniversityFilter(v);
-              setCollegeFilter('all');
-            }}
-          >
-            <SelectTrigger className="w-full lg:w-48"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('dirAllUniversities')}</SelectItem>
-              {universities.map((u) => (
-                <SelectItem key={u.id} value={String(u.id)}>
-                  {u.short_name ? `${u.short_name} — ${u.name}` : u.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <Select
+                value={universityFilter}
+                onValueChange={(v) => {
+                  setUniversityFilter(v);
+                  setCollegeFilter('all');
+                }}
+              >
+                <SelectTrigger className="w-full lg:w-44"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t('dirAllUniversities')}</SelectItem>
+                  {universities.map((u) => (
+                    <SelectItem key={u.id} value={String(u.id)}>
+                      {u.short_name ? `${u.short_name} — ${u.name}` : u.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-          <Select value={collegeFilter} onValueChange={setCollegeFilter}>
-            <SelectTrigger className="w-full lg:w-44"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('dirAllColleges')}</SelectItem>
-              {visibleColleges.map((c) => (
-                <SelectItem key={c.id} value={String(c.id)}>
-                  {c.code ? `${c.code} — ${c.name}` : c.name}
-                </SelectItem>
-              ))}
-              <SelectItem value="none">{t('unassigned')}</SelectItem>
-            </SelectContent>
-          </Select>
+              <Select value={collegeFilter} onValueChange={setCollegeFilter}>
+                <SelectTrigger className="w-full lg:w-40"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t('dirAllColleges')}</SelectItem>
+                  {visibleColleges.map((c) => (
+                    <SelectItem key={c.id} value={String(c.id)}>
+                      {c.code ? `${c.code} — ${c.name}` : c.name}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="none">{t('unassigned')}</SelectItem>
+                </SelectContent>
+              </Select>
 
-          <Select value={stateFilter} onValueChange={setStateFilter}>
-            <SelectTrigger className="w-full lg:w-44"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('dirAllMembers')}</SelectItem>
-              <SelectItem value="active_uni">{t('dirActiveUniStudents')}</SelectItem>
-              <SelectItem value="normal">{t('dirNormalStudents')}</SelectItem>
-              <SelectItem value="leader">{t('dirStudentLeaders')}</SelectItem>
-              <SelectItem value="alumni">{t('dirAlumniStudents')}</SelectItem>
-              <SelectItem value="ustadh">{t('ustadhAll')}</SelectItem>
-            </SelectContent>
-          </Select>
+              <Select value={stateFilter} onValueChange={setStateFilter}>
+                <SelectTrigger className="w-full lg:w-44"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t('dirAllMembers')}</SelectItem>
+                  <SelectItem value="active_uni">{t('dirActiveUniStudents')}</SelectItem>
+                  <SelectItem value="normal">{t('dirNormalStudents')}</SelectItem>
+                  <SelectItem value="leader">{t('dirStudentLeaders')}</SelectItem>
+                  <SelectItem value="alumni">{t('dirAlumniStudents')}</SelectItem>
+                  <SelectItem value="ustadh">{t('ustadhAll')}</SelectItem>
+                </SelectContent>
+              </Select>
 
-          <Select value={genderFilter} onValueChange={setGenderFilter}>
-            <SelectTrigger className="w-full lg:w-40"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('dirAllGenders')}</SelectItem>
-              <SelectItem value="male">{t('dirBrothersMale')}</SelectItem>
-              <SelectItem value="female">{t('dirSistersFemale')}</SelectItem>
-            </SelectContent>
-          </Select>
+              {/* Mobile toggle button for secondary filters */}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowMobileExtraFilters((v) => !v)}
+                className="lg:hidden gap-1.5 h-10 sm:col-span-2"
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+                <span>{showMobileExtraFilters ? t('dirHideFilters') : t('dirMoreFilters')}</span>
+                {extraFilterCount > 0 && (
+                  <Badge variant="default" className="ms-1 px-1.5 py-0 text-[10px]">
+                    {extraFilterCount}
+                  </Badge>
+                )}
+              </Button>
+            </div>
 
-          <Select value={regionFilter} onValueChange={setRegionFilter}>
-            <SelectTrigger className="w-full lg:w-40"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('dirAllRegions')}</SelectItem>
-              {TANZANIA_REGIONS.map((r) => (
-                <SelectItem key={r} value={r}>{r}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <div
+              className={`${
+                showMobileExtraFilters ? 'grid' : 'hidden lg:flex'
+              } grid-cols-1 sm:grid-cols-3 lg:flex-wrap items-center justify-between gap-2.5 pt-1 lg:pt-0`}
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:flex-wrap gap-2.5 sm:col-span-3">
+                <Select value={genderFilter} onValueChange={setGenderFilter}>
+                  <SelectTrigger className="w-full lg:w-40"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t('dirAllGenders')}</SelectItem>
+                    <SelectItem value="male">{t('dirBrothersMale')}</SelectItem>
+                    <SelectItem value="female">{t('dirSistersFemale')}</SelectItem>
+                  </SelectContent>
+                </Select>
 
-          <Select value={maritalFilter} onValueChange={setMaritalFilter}>
-            <SelectTrigger className="w-full lg:w-36"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('dirAllMarital')}</SelectItem>
-              <SelectItem value="single">{t('single')}</SelectItem>
-              <SelectItem value="married">{t('married')}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+                <Select value={regionFilter} onValueChange={setRegionFilter}>
+                  <SelectTrigger className="w-full lg:w-40"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t('dirAllRegions')}</SelectItem>
+                    {TANZANIA_REGIONS.map((r) => (
+                      <SelectItem key={r} value={r}>{r}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={maritalFilter} onValueChange={setMaritalFilter}>
+                  <SelectTrigger className="w-full lg:w-40"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t('dirAllMarital')}</SelectItem>
+                    <SelectItem value="single">{t('single')}</SelectItem>
+                    <SelectItem value="married">{t('married')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center justify-between lg:justify-end gap-3 sm:col-span-3 lg:ms-auto">
+                {!loading && (
+                  <span className="text-xs text-muted-foreground">
+                    {t('dirShowingCount', { count: filtered.length })}
+                  </span>
+                )}
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={resetFilters}
+                    className="h-8 text-xs gap-1 text-muted-foreground hover:text-foreground"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    {t('dirClearFilters')}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
         {loading ? (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <Skeleton key={i} className="h-36 rounded-xl" />
+              <Skeleton key={i} className="h-44 rounded-xl" />
             ))}
           </div>
         ) : loadError ? (

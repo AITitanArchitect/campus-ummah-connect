@@ -137,6 +137,56 @@ function throwIfError(err: { message?: string } | null, fallback = 'Request fail
   }
 }
 
+export function stripHtmlTags(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/<[^>]*>/g, '').trim();
+}
+
+export function hasHtmlTags(value: string): boolean {
+  return /<[^>]*>/.test(value);
+}
+
+function humanizeUsername(username?: string | null): string {
+  if (!username) return '';
+  return stripHtmlTags(username)
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+function sanitizeProfile<T extends UserProfile | null>(profile: T): T {
+  if (!profile || typeof profile !== 'object') return profile;
+  const cleanName = stripHtmlTags(profile.display_name);
+  return {
+    ...profile,
+    display_name: cleanName || humanizeUsername(profile.username) || profile.username,
+    bio: stripHtmlTags(profile.bio),
+    program: profile.program ? stripHtmlTags(profile.program) : profile.program,
+    university: profile.university ? stripHtmlTags(profile.university) : profile.university,
+    workplace: profile.workplace ? stripHtmlTags(profile.workplace) : profile.workplace,
+    current_location: stripHtmlTags(profile.current_location),
+    organization: stripHtmlTags(profile.organization),
+    position: stripHtmlTags(profile.position),
+    profession: stripHtmlTags(profile.profession),
+  };
+}
+
+function sanitizePost(post: PostItem): PostItem {
+  return {
+    ...post,
+    title: stripHtmlTags(post.title),
+    body: stripHtmlTags(post.body),
+    location: stripHtmlTags(post.location),
+    author: post.author
+      ? {
+          ...post.author,
+          display_name: stripHtmlTags(post.author.display_name) || 'Member',
+        }
+      : post.author,
+  };
+}
+
 async function getAuthHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
   assertConfigured();
   const {
@@ -259,8 +309,25 @@ export async function changeOwnPassword(newPassword: string): Promise<void> {
   assertConfigured();
   const { error: authErr } = await supabase.auth.updateUser({ password: newPassword });
   throwIfError(authErr, 'Failed to update password.');
-  const { error: rpcErr } = await supabase.rpc('clear_must_change_password');
-  throwIfError(rpcErr, 'Password updated, but failed to clear first-login flag.');
+  await supabase.rpc('clear_must_change_password').then(() => undefined, () => undefined);
+}
+
+export async function requestPasswordReset(identifier: string): Promise<void> {
+  assertConfigured();
+  let email = identifier.trim();
+  if (!email.includes('@')) {
+    const { data: resolvedEmail, error: resolveErr } = await supabase.rpc('resolve_login_email', {
+      p_identifier: email,
+    });
+    if (resolveErr || !resolvedEmail) {
+      // Do not leak whether a username exists; resolve silently if missing
+      return;
+    }
+    email = resolvedEmail;
+  }
+  const redirectTo = `${window.location.origin}/reset-password`;
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  throwIfError(error, 'Could not send password reset email.');
 }
 
 function parseQuery(path: string): { route: string; params: URLSearchParams } {
@@ -277,7 +344,7 @@ export const api = {
     if (route === '/me/') {
       const { data, error } = await supabase.rpc('get_my_profile');
       throwIfError(error);
-      return data as T;
+      return sanitizeProfile(data as UserProfile | null) as T;
     }
 
     if (route === '/universities/') {
@@ -304,7 +371,8 @@ export const api = {
         p_filters: filters,
       });
       throwIfError(error);
-      return (data || []) as T;
+      const list = Array.isArray(data) ? data.map((u) => sanitizeProfile(u as UserProfile)) : [];
+      return list as T;
     }
 
     if (route.startsWith('/users/')) {
@@ -313,6 +381,13 @@ export const api = {
         p_user_id: userId,
       });
       throwIfError(error);
+      if (data && typeof data === 'object') {
+        const cleaned = sanitizeProfile(data as UserProfile) as UserProfile & { posts?: PostItem[] };
+        if (Array.isArray(cleaned.posts)) {
+          cleaned.posts = cleaned.posts.map(sanitizePost);
+        }
+        return cleaned as T;
+      }
       return data as T;
     }
 
@@ -322,7 +397,8 @@ export const api = {
         p_category: category,
       });
       throwIfError(error);
-      return (data || []) as T;
+      const list = Array.isArray(data) ? data.map((p) => sanitizePost(p as PostItem)) : [];
+      return list as T;
     }
 
     if (route === '/contact-requests/') {

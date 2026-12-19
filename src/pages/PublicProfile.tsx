@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { api, PostItem, UserProfile } from '@/lib/api';
+import { api, hasHtmlTags, PostItem, UserProfile } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { translateGender, translateMarital } from '@/lib/i18n';
@@ -39,6 +39,7 @@ export default function PublicProfile() {
 
   const [requestOpen, setRequestOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState('');
   const [submittingReq, setSubmittingReq] = useState(false);
 
   const fetchProfile = useCallback(async () => {
@@ -61,9 +62,14 @@ export default function PublicProfile() {
     e.preventDefault();
     if (!profile) return;
     if (reason.trim().length < 5) {
-      toast.error(t('profReqMinErr'));
+      setReasonError(t('profReqMinErr'));
       return;
     }
+    if (hasHtmlTags(reason)) {
+      setReasonError('HTML tags are not allowed.');
+      return;
+    }
+    setReasonError('');
     setSubmittingReq(true);
     try {
       await api.post('/contact-requests/', {
@@ -85,7 +91,7 @@ export default function PublicProfile() {
     return (
       <div className="min-h-screen bg-background">
         <TopNav />
-        <div className="container max-w-3xl py-8">
+        <div className="container max-w-6xl py-6 sm:py-8 px-3 sm:px-4">
           <Skeleton className="h-64 rounded-xl" />
         </div>
       </div>
@@ -96,19 +102,26 @@ export default function PublicProfile() {
     return (
       <div className="min-h-screen bg-background">
         <TopNav />
-        <div className="container max-w-3xl py-8">{errorMsg || t('profNotFound')}</div>
+        <div className="container max-w-6xl py-6 sm:py-8 px-3 sm:px-4">{errorMsg || t('profNotFound')}</div>
       </div>
     );
   }
 
   const displayName = profile.display_name || profile.username;
-  const initials = displayName
+  const initials = (displayName || 'U')
     .split(' ')
+    .filter(Boolean)
     .map((x) => x[0])
     .join('')
     .slice(0, 2)
     .toUpperCase();
 
+  const isTeacher = profile.user_type === 'ustadh';
+  const roleImpliesGender =
+    profile.role === 'leader' ||
+    profile.role === 'ustadh' ||
+    profile.role === 'ostadh' ||
+    profile.role === 'teacher';
   const isOppositeGender =
     !!user && !!user.gender && !!profile.gender && user.gender !== profile.gender;
   const hasVisibleContact = !!(profile.phone_number || profile.whatsapp || profile.email);
@@ -116,156 +129,193 @@ export default function PublicProfile() {
   return (
     <div className="min-h-screen bg-background">
       <TopNav />
-      <main className="container max-w-3xl py-8 px-4 space-y-6">
-        <Card className="border-0 shadow-soft">
-          <CardContent className="p-6 flex flex-col sm:flex-row gap-6">
-            <Avatar className="h-24 w-24 mx-auto sm:mx-0">
-              <AvatarFallback className="bg-primary text-primary-foreground text-2xl">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1 space-y-2 text-center sm:text-start">
-              <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
-                <h1 className="text-2xl font-display font-bold">{displayName}</h1>
-                <RoleBadge
-                  role={profile.role}
-                  gender={profile.gender}
-                  isUniversityLeader={profile.is_university_leader}
-                  canManageInstitutions={profile.can_manage_institutions}
-                  isFormerLeader={profile.is_former_leader}
-                />
-                {profile.university_name && (
-                  <Badge variant="outline">{profile.university_short_name || profile.university_name}</Badge>
-                )}
-                {profile.college_name && (
-                  <Badge variant="outline">
-                    {profile.college_code ? `${profile.college_code} — ${profile.college_name}` : profile.college_name}
-                  </Badge>
-                )}
-                {profile.gender && (
-                  <Badge variant="outline">{translateGender(profile.gender, lang)}</Badge>
-                )}
-                {profile.marital_status && (
-                  <Badge variant="secondary">{translateMarital(profile.marital_status, lang)}</Badge>
-                )}
+      <main className="container max-w-6xl py-6 sm:py-8 px-3 sm:px-4">
+        <div className="grid lg:grid-cols-[360px_minmax(0,1fr)] gap-6 items-start">
+          {/* Left/Start column: Profile Identity, Details & Contact */}
+          <Card
+            className={`border shadow-soft lg:sticky lg:top-20 ${
+              isTeacher ? 'border-amber-500/35 bg-amber-500/[0.025]' : 'border-border/60'
+            }`}
+          >
+            <CardContent className="p-6 space-y-5">
+              <div className="flex flex-col items-center text-center space-y-3">
+                <Avatar className="h-20 w-20 shrink-0 border border-border/60">
+                  <AvatarFallback
+                    className={
+                      isTeacher
+                        ? 'bg-amber-500/20 text-amber-900 dark:text-amber-200 text-xl font-semibold'
+                        : 'bg-primary text-primary-foreground text-xl font-semibold'
+                    }
+                  >
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="space-y-1.5 w-full">
+                  <h1 className="text-2xl font-display font-bold leading-tight">{displayName}</h1>
+                  <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                    <RoleBadge
+                      role={profile.role}
+                      gender={profile.gender}
+                      isUniversityLeader={profile.is_university_leader}
+                      canManageInstitutions={profile.can_manage_institutions}
+                      isFormerLeader={profile.is_former_leader}
+                    />
+                    {profile.gender && !roleImpliesGender && (
+                      <Badge variant="outline">{translateGender(profile.gender, lang)}</Badge>
+                    )}
+                    {profile.marital_status && (
+                      <Badge variant="secondary">{translateMarital(profile.marital_status, lang)}</Badge>
+                    )}
+                  </div>
+                </div>
               </div>
-              {profile.bio && <p className="text-muted-foreground">{profile.bio}</p>}
-              <div className="text-sm text-muted-foreground space-y-1 pt-2">
-                {(profile.position || profile.organization) && (
-                  <p className="flex items-center gap-2 justify-center sm:justify-start">
-                    <Building2 className="w-4 h-4" />
-                    {[profile.position, profile.organization].filter(Boolean).join(' @ ')}
+
+              <div className="text-sm text-muted-foreground space-y-2 pt-3 border-t border-border/50">
+                {profile.university_name && (
+                  <p className="flex items-start gap-2.5">
+                    <GraduationCap className="w-4 h-4 shrink-0 mt-0.5 text-primary" />
+                    <span>
+                      {profile.university_name}
+                      {profile.college_name
+                        ? ` · ${profile.college_code ? `${profile.college_code} — ${profile.college_name}` : profile.college_name}`
+                        : ''}
+                      {profile.program ? ` · ${profile.program}` : ''}
+                      {profile.graduation_year ? ` · ${profile.graduation_year}` : ''}
+                    </span>
+                  </p>
+                )}
+                {(profile.position || profile.organization || profile.workplace) && (
+                  <p className="flex items-start gap-2.5">
+                    <Building2 className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>
+                      {[profile.position, profile.organization || profile.workplace]
+                        .filter(Boolean)
+                        .join(' @ ')}
+                    </span>
                   </p>
                 )}
                 {(profile.region || profile.current_location) && (
-                  <p className="flex items-center gap-2 justify-center sm:justify-start">
-                    <MapPin className="w-4 h-4" />
-                    {[profile.region, profile.current_location].filter(Boolean).join(' · ')}
-                  </p>
-                )}
-                {profile.university_name && (
-                  <p className="flex items-center gap-2 justify-center sm:justify-start">
-                    <GraduationCap className="w-4 h-4" />
-                    {profile.university_name}
-                    {profile.program ? ` · ${profile.program}` : ''}
-                    {profile.graduation_year ? ` · ${profile.graduation_year}` : ''}
+                  <p className="flex items-start gap-2.5">
+                    <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{[profile.region, profile.current_location].filter(Boolean).join(' · ')}</span>
                   </p>
                 )}
                 {profile.profession && (
-                  <p>
-                    {t('profProfession')}: {profile.profession}
+                  <p className="text-xs">
+                    <span className="font-medium text-foreground">{t('profProfession')}:</span>{' '}
+                    {profile.profession}
                   </p>
                 )}
               </div>
 
-              {hasVisibleContact ? (
-                <div className="flex flex-wrap gap-2 pt-3 justify-center sm:justify-start">
-                  {profile.email && (
-                    <a
-                      href={`mailto:${profile.email}`}
-                      className="inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded-md border hover:bg-muted"
-                    >
-                      <Mail className="w-4 h-4" />{profile.email}
-                    </a>
-                  )}
-                  {profile.phone_number && (
-                    <a
-                      href={`tel:${profile.phone_number}`}
-                      className="inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded-md border hover:bg-muted"
-                    >
-                      <Phone className="w-4 h-4" />{profile.phone_number}
-                    </a>
-                  )}
-                  {profile.whatsapp && (
-                    <a
-                      href={`https://wa.me/${profile.whatsapp.replace(/\D/g, '')}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded-md border hover:bg-muted"
-                    >
-                      <MessageSquare className="w-4 h-4" />{t('profWhatsapp')}
-                    </a>
-                  )}
-                </div>
-              ) : isOppositeGender ? (
-                <div className="pt-3 flex flex-col sm:items-start items-center gap-2">
-                  {profile.contact_request_status === 'pending' ? (
-                    <Badge variant="secondary" className="gap-1.5 py-1 px-3">
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      {t('profPendingReq')}
-                    </Badge>
-                  ) : (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="gap-2"
-                        onClick={() => setRequestOpen(true)}
+              <div className="pt-3 border-t border-border/50">
+                {hasVisibleContact ? (
+                  <div className="flex flex-col gap-2">
+                    {profile.email && (
+                      <a
+                        href={`mailto:${profile.email}`}
+                        className="inline-flex items-center gap-2 text-sm px-3 py-2 rounded-lg border border-border/70 bg-background hover:bg-muted transition-colors truncate"
                       >
-                        <Lock className="w-3.5 h-3.5" />
-                        {profile.contact_request_status === 'rejected'
-                          ? t('profRequestAgain')
-                          : t('profRequestBtn')}
-                      </Button>
-                      <p className="text-xs text-muted-foreground">
-                        {profile.gender === 'female' ? t('profOppositeHintFemale') : t('profOppositeHintMale')}
-                      </p>
-                    </>
-                  )}
-                </div>
-              ) : !user ? (
-                <div className="pt-3">
-                  <Button size="sm" variant="outline" onClick={() => navigate('/auth')}>
+                        <Mail className="w-4 h-4 text-primary shrink-0" />
+                        <span className="truncate">{profile.email}</span>
+                      </a>
+                    )}
+                    {profile.phone_number && (
+                      <a
+                        href={`tel:${profile.phone_number}`}
+                        className="inline-flex items-center gap-2 text-sm px-3 py-2 rounded-lg border border-border/70 bg-background hover:bg-muted transition-colors"
+                      >
+                        <Phone className="w-4 h-4 text-primary shrink-0" />
+                        <span>{profile.phone_number}</span>
+                      </a>
+                    )}
+                    {profile.whatsapp && (
+                      <a
+                        href={`https://wa.me/${profile.whatsapp.replace(/\D/g, '')}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-2 text-sm px-3 py-2 rounded-lg border border-border/70 bg-background hover:bg-muted transition-colors"
+                      >
+                        <MessageSquare className="w-4 h-4 text-primary shrink-0" />
+                        <span>{t('profWhatsapp')}</span>
+                      </a>
+                    )}
+                  </div>
+                ) : isOppositeGender ? (
+                  <div className="flex flex-col gap-2">
+                    {profile.contact_request_status === 'pending' ? (
+                      <Badge variant="secondary" className="gap-1.5 py-2 px-3 whitespace-normal text-start h-auto">
+                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t('profPendingReq')}</span>
+                      </Badge>
+                    ) : (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="gap-2 w-full"
+                          onClick={() => {
+                            setReasonError('');
+                            setRequestOpen(true);
+                          }}
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          {profile.contact_request_status === 'rejected'
+                            ? t('profRequestAgain')
+                            : t('profRequestBtn')}
+                        </Button>
+                        <p className="text-xs text-muted-foreground">
+                          {profile.gender === 'female' ? t('profOppositeHintFemale') : t('profOppositeHintMale')}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                ) : !user ? (
+                  <Button size="sm" variant="outline" className="w-full" onClick={() => navigate('/')}>
                     {t('profSignInToView')}
                   </Button>
-                </div>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
+                ) : null}
+              </div>
+            </CardContent>
+          </Card>
 
-        <div>
-          <h2 className="text-xl font-display font-semibold mb-3">{t('profRecentPosts')}</h2>
-          {!profile.posts || profile.posts.length === 0 ? (
-            <Card className="border-dashed border-2">
-              <CardContent className="py-8 text-center text-muted-foreground text-sm">
-                {t('profNoPosts')}
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="space-y-3">
-              {profile.posts.map((p) => (
-                <Card key={p.id} className="border-0 shadow-soft">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-base font-display">{p.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="text-sm text-foreground/90 whitespace-pre-wrap">
-                    {p.body}
+          {/* Right/Main column: Bio + Recent Posts */}
+          <div className="space-y-6 min-w-0">
+            {profile.bio && (
+              <Card className="border border-border/60 shadow-soft">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-lg font-display">{t('setBio')}</CardTitle>
+                </CardHeader>
+                <CardContent className="text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
+                  {profile.bio}
+                </CardContent>
+              </Card>
+            )}
+
+            <div>
+              <h2 className="text-xl font-display font-semibold mb-3">{t('profRecentPosts')}</h2>
+              {!profile.posts || profile.posts.length === 0 ? (
+                <Card className="border-dashed border-2">
+                  <CardContent className="py-10 text-center text-muted-foreground text-sm">
+                    {t('profNoPosts')}
                   </CardContent>
                 </Card>
-              ))}
+              ) : (
+                <div className="space-y-3">
+                  {profile.posts.map((p) => (
+                    <Card key={p.id} className="border border-border/60 shadow-soft">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-base font-display">{p.title}</CardTitle>
+                      </CardHeader>
+                      <CardContent className="text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
+                        {p.body}
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </main>
 
@@ -289,11 +339,19 @@ export default function PublicProfile() {
               <Textarea
                 id="contact-reason"
                 value={reason}
-                onChange={(e) => setReason(e.target.value)}
+                onChange={(e) => {
+                  setReason(e.target.value);
+                  if (reasonError) setReasonError('');
+                }}
                 rows={3}
+                maxLength={400}
                 placeholder={t('profReasonPlaceholder')}
-                required
+                className={reasonError ? 'border-destructive' : ''}
               />
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>{reason.length}/400</span>
+                {reasonError && <span className="text-destructive">{reasonError}</span>}
+              </div>
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setRequestOpen(false)}>

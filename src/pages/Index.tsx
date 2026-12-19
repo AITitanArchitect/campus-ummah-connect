@@ -8,13 +8,13 @@ import {
   BookOpen,
   Heart,
   Shield,
-  Sparkles,
   ArrowRight,
   MessageCircle,
   GraduationCap,
   Languages,
 } from 'lucide-react';
 import heroPattern from '@/assets/hero-pattern.jpg';
+import logoImg from '@/assets/logo.png';
 
 export default function Index() {
   const navigate = useNavigate();
@@ -48,8 +48,8 @@ export default function Index() {
       {/* Navigation */}
       <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-sm border-b">
         <div className="container max-w-6xl flex items-center justify-between h-14 sm:h-16 px-3 sm:px-4 gap-2">
-          <div className="flex items-center gap-2 shrink-0">
-            <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
+          <div className="flex items-center gap-2.5 shrink-0">
+            <img src={logoImg} alt={t('brandFull')} className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg object-contain" />
             <span className="font-display text-base sm:text-lg font-semibold">{t('brandFull')}</span>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-3">
@@ -250,7 +250,7 @@ export default function Index() {
                 </div>
                 <div className="hero-gradient pattern-overlay relative hidden md:block">
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <Sparkles className="w-24 h-24 text-primary-foreground/30" />
+                    <img src={logoImg} alt="" className="w-24 h-24 rounded-2xl object-contain opacity-90 shadow-lg" />
                   </div>
                 </div>
               </div>
@@ -263,8 +263,8 @@ export default function Index() {
       <footer className="py-8 border-t">
         <div className="container max-w-6xl px-4">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-primary" />
+            <div className="flex items-center gap-2.5">
+              <img src={logoImg} alt={t('brandFull')} className="w-6 h-6 rounded-md object-contain" />
               <span className="font-display font-semibold">{t('brandFull')}</span>
             </div>
             <p className="text-sm text-muted-foreground">
